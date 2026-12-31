@@ -1,0 +1,3 @@
+/mnt/data/PropertyIndex/cpp-engine/build/CMakeFiles/property_index.dir
+/mnt/data/PropertyIndex/cpp-engine/build/CMakeFiles/edit_cache.dir
+/mnt/data/PropertyIndex/cpp-engine/build/CMakeFiles/rebuild_cache.dir

@@ -1,0 +1,151 @@
+[
+  {
+    "id": "bm-1798710228641",
+    "timestamp": "2026-12-31T09:43:48.641Z",
+    "workload": "random",
+    "size": 50000,
+    "trials": 1,
+    "seed": 42,
+    "bstSkippedForSkewTime": false,
+    "note": "All three trees executed on the exact same dataset.",
+    "results": [
+      {
+        "tree": "BST",
+        "height": 38,
+        "comparisons": 1036096,
+        "rotations": 0,
+        "recolorings": 0,
+        "insertMs": 139.542,
+        "searchHitMs": 6.0868,
+        "searchMissMs": 1.9327,
+        "rangeMs": 0.2648,
+        "traversalMs": 10.3318,
+        "deleteMs": 1.7521,
+        "valid": true
+      },
+      {
+        "tree": "AVL",
+        "height": 19,
+        "comparisons": 794155,
+        "rotations": 35077,
+        "recolorings": 0,
+        "insertMs": 152.862,
+        "searchHitMs": 3.8057,
+        "searchMissMs": 1.6232,
+        "rangeMs": 0.2168,
+        "traversalMs": 8.1133,
+        "deleteMs": 1.428,
+        "valid": true
+      },
+      {
+        "tree": "Red-Black",
+        "height": 19,
+        "comparisons": 795343,
+        "rotations": 29212,
+        "recolorings": 116203,
+        "insertMs": 147.267,
+        "searchHitMs": 5.7666,
+        "searchMissMs": 2.2039,
+        "rangeMs": 0.2876,
+        "traversalMs": 13.5139,
+        "deleteMs": 1.3845,
+        "valid": true
+      }
+    ]
+  },
+  {
+    "id": "bm-1798709471881",
+    "timestamp": "2026-12-31T09:31:11.881Z",
+    "workload": "sorted",
+    "size": 200000,
+    "trials": 2,
+    "seed": 42,
+    "bstSkippedForSkewTime": true,
+    "note": "Ordinary BST skipped above 25,000 sorted/reverse keys to avoid O(n^2) multi-minute wait; AVL and RB ran full dataset.",
+    "results": [
+      null,
+      {
+        "tree": "AVL",
+        "height": 18,
+        "comparisons": 3416186,
+        "rotations": 199982,
+        "recolorings": 0,
+        "insertMs": 671.456,
+        "searchHitMs": 7.4455,
+        "searchMissMs": 3.0069,
+        "rangeMs": 0.23685,
+        "traversalMs": 58.0278,
+        "deleteMs": 3.8408,
+        "valid": true
+      },
+      {
+        "tree": "Red-Black",
+        "height": 33,
+        "comparisons": 6053338,
+        "rotations": 199981,
+        "recolorings": 1003720,
+        "insertMs": 773.891,
+        "searchHitMs": 9.5107,
+        "searchMissMs": 3.47435,
+        "rangeMs": 0.1512,
+        "traversalMs": 58.0397,
+        "deleteMs": 8.46715,
+        "valid": true
+      }
+    ]
+  },
+  {
+    "id": "bm-1798709338721",
+    "timestamp": "2026-12-31T09:28:58.721Z",
+    "workload": "random",
+    "size": 10000,
+    "trials": 1,
+    "seed": 42,
+    "bstSkippedForSkewTime": false,
+    "note": "All three trees executed on the exact same dataset.",
+    "results": [
+      {
+        "tree": "BST",
+        "height": 29,
+        "comparisons": 214192,
+        "rotations": 0,
+        "recolorings": 0,
+        "insertMs": 32.3813,
+        "searchHitMs": 4.2012,
+        "searchMissMs": 1.5495,
+        "rangeMs": 0.4806,
+        "traversalMs": 4.6736,
+        "deleteMs": 2.0111,
+        "valid": true
+      },
+      {
+        "tree": "AVL",
+        "height": 16,
+        "comparisons": 178932,
+        "rotations": 7119,
+        "recolorings": 0,
+        "insertMs": 32.315,
+        "searchHitMs": 3.6469,
+        "searchMissMs": 1.2197,
+        "rangeMs": 0.5327,
+        "traversalMs": 4.898,
+        "deleteMs": 2.6969,
+        "valid": true
+      },
+      {
+        "tree": "Red-Black",
+        "height": 16,
+        "comparisons": 180101,
+        "rotations": 5990,
+        "recolorings": 23453,
+        "insertMs": 33.6729,
+        "searchHitMs": 3.7506,
+        "searchMissMs": 1.9849,
+        "rangeMs": 0.3878,
+        "traversalMs": 3.3266,
+        "deleteMs": 1.4041,
+        "valid": true
+      }
+    ]
+  }
+]

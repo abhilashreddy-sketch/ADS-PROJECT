@@ -1,0 +1,123 @@
+[
+  {
+    "id": 1001,
+    "name": "Green Valley Villas",
+    "location": "Hyderabad",
+    "price": 6500000,
+    "bedrooms": 3,
+    "bathrooms": 3,
+    "area": 1450,
+    "type": "Villa",
+    "description": "Gated community villa near IT corridor with landscaped garden."
+  },
+  {
+    "id": 1002,
+    "name": "Sunrise Residency",
+    "location": "Hyderabad",
+    "price": 4500000,
+    "bedrooms": 2,
+    "bathrooms": 2,
+    "area": 1100,
+    "type": "Apartment",
+    "description": "East-facing corner flat with covered parking and clubhouse."
+  },
+  {
+    "id": 1003,
+    "name": "Royal Heights",
+    "location": "Secunderabad",
+    "price": 8500000,
+    "bedrooms": 3,
+    "bathrooms": 3,
+    "area": 1800,
+    "type": "Apartment",
+    "description": "Premium high-rise unit overlooking parklands and metro station."
+  },
+  {
+    "id": 1004,
+    "name": "City View Suites",
+    "location": "Hyderabad",
+    "price": 5500000,
+    "bedrooms": 2,
+    "bathrooms": 2,
+    "area": 1200,
+    "type": "Apartment",
+    "description": "Modern 2BHK residence ideal for young professionals."
+  },
+  {
+    "id": 1005,
+    "name": "Lake Homes Estate",
+    "location": "Kondapur",
+    "price": 7500000,
+    "bedrooms": 3,
+    "bathrooms": 3,
+    "area": 1600,
+    "type": "Villa",
+    "description": "Peaceful lakefront home with solar roof and EV charger."
+  },
+  {
+    "id": 1008,
+    "name": "Cyber Towers Loft",
+    "location": "HITEC City",
+    "price": 9800000,
+    "bedrooms": 4,
+    "bathrooms": 4,
+    "area": 2250,
+    "type": "Penthouse",
+    "description": "Spacious duplex loft steps away from major tech campuses."
+  },
+  {
+    "id": 1012,
+    "name": "Banjara Crest",
+    "location": "Banjara Hills",
+    "price": 14500000,
+    "bedrooms": 4,
+    "bathrooms": 5,
+    "area": 3100,
+    "type": "Villa",
+    "description": "Luxury hilltop villa with private terrace and home theater."
+  },
+  {
+    "id": 1015,
+    "name": "Gardenia Studio",
+    "location": "Gachibowli",
+    "price": 3200000,
+    "bedrooms": 1,
+    "bathrooms": 1,
+    "area": 680,
+    "type": "Studio",
+    "description": "Compact furnished studio apartment with gym access."
+  },
+  {
+    "id": 1020,
+    "name": "Metro Park Court",
+    "location": "Miyapur",
+    "price": 4800000,
+    "bedrooms": 2,
+    "bathrooms": 2,
+    "area": 1180,
+    "type": "Apartment",
+    "description": "Family-friendly community directly connected to metro line."
+  },
+  {
+    "id": 1025,
+    "name": "Oakwood Terrace",
+    "location": "Jubilee Hills",
+    "price": 12200000,
+    "bedrooms": 4,
+    "bathrooms": 4,
+    "area": 2650,
+    "type": "Villa",
+    "description": "Contemporary architecture with courtyard and security."
+  },
+  {
+    "id": 1030,
+    "name": "10",
+    "location": "Hyderabad",
+    "price": 5000000,
+    "bedrooms": 2,
+    "bathrooms": 2,
+    "area": 1200,
+    "type": "Apartment",
+    "description": "Added from interactive tree visualizer."
+  }
+]

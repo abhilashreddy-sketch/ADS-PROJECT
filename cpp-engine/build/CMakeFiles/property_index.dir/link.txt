@@ -1,0 +1,1 @@
+/usr/bin/c++ -Wl,--dependency-file=CMakeFiles/property_index.dir/link.d CMakeFiles/property_index.dir/src/main.cpp.o -o property_index

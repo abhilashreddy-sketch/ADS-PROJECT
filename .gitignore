@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.exe
+*.o
+cpp-engine/build-win/
+.env
+.env.local
+*.log
+.DS_Store
+Thumbs.db
