@@ -9,8 +9,8 @@ RUN npm run build
 FROM gcc:13-bookworm AS cpp-builder
 WORKDIR /app/cpp-engine
 COPY cpp-engine/ ./
-RUN g++ -std=c++17 -O2 -I include src/main.cpp -o property_index \
- && g++ -std=c++17 -O2 -I include src/json_engine.cpp -o property_index_cli
+RUN g++ -std=c++17 -O2 -static-libgcc -static-libstdc++ -I include src/main.cpp -o property_index \
+ && g++ -std=c++17 -O2 -static-libgcc -static-libstdc++ -I include src/json_engine.cpp -o property_index_cli
 
 FROM node:20-bookworm-slim AS runtime
 WORKDIR /app
@@ -22,6 +22,7 @@ WORKDIR /app/backend
 COPY backend/package*.json ./
 RUN npm ci --omit=dev
 COPY backend/src ./src
+COPY backend/data ./data
 
 ENV NODE_ENV=production
 ENV PORT=10000

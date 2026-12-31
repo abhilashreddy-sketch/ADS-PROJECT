@@ -538,7 +538,7 @@ if (process.env.NODE_ENV === 'production' && fs.existsSync(frontendDist)) {
 }
 
 const port = Number(process.env.PORT) || 5000;
-app.listen(port, () => {
-  console.log(`PropertyIndex Pro API running on http://localhost:${port}`);
+app.listen(port, '0.0.0.0', () => {
+  console.log(`PropertyIndex Pro API running on http://0.0.0.0:${port}`);
   console.log(`Using C++ CLI engine: ${cliExe}`);
 });
