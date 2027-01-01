@@ -52,7 +52,7 @@ export function PropertyDetailPage() {
     navigate('/properties');
   };
 
-  if (loading) return <div className="mx-auto max-w-5xl px-4 py-12 text-center text-sm text-slate-500">Loading property #{id} via C++ tree…</div>;
+  if (loading) return <div className="mx-auto max-w-5xl px-4 py-12 text-center text-sm text-slate-500">Loading property details…</div>;
   if (error || !data?.property) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-12 text-center">
@@ -121,26 +121,6 @@ export function PropertyDetailPage() {
             <p className="text-sm leading-relaxed text-slate-700">
               {p.description || 'No description provided.'}
             </p>
-
-            {/* Real C++ Engine Search Trace */}
-            <div className="rounded-xl border border-slate-800 bg-[#0f172a] p-4 text-xs text-sky-200">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono font-semibold text-white">C++17 Tree Lookup Trace</span>
-                <select
-                  value={tree}
-                  onChange={(e) => setTree(e.target.value)}
-                  className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-white"
-                >
-                  <option value="bst">BST</option>
-                  <option value="avl">AVL Tree</option>
-                  <option value="rb">Red-Black Tree</option>
-                </select>
-              </div>
-              <div className="font-mono space-y-1">
-                <div>Comparisons: <strong className="text-white">{data.operation.comparisons}</strong> · Time: <strong className="text-white">{data.operation.elapsedUs.toFixed(1)} µs</strong></div>
-                <div className="text-emerald-300">Path: {data.operation.searchPath.join(' → ')}</div>
-              </div>
-            </div>
           </div>
 
           <aside className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
