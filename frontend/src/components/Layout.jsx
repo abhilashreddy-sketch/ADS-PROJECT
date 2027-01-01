@@ -4,10 +4,11 @@ import { LogOut, Menu, Shield, User, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const MAIN_NAV = [
+  { to: '/', label: 'Home' },
   { to: '/properties?listing_type=buy', label: 'Buy' },
   { to: '/properties?listing_type=rent', label: 'Rent' },
-  { to: '/properties?listing_type=commercial', label: 'Commercial' },
   { to: '/properties', label: 'Explore' },
+  { to: '/team', label: 'Team Contributions' },
   { to: '/about', label: 'About' },
 ];
 
