@@ -1,19 +1,37 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import bcrypt from 'bcryptjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import {
+  getDbPath,
+  initDatabase,
+  persistDb,
+  queryAll,
+  queryOne,
+  runSql,
+  SEED_IMAGES,
+} from './db.js';
+import {
+  optionalAuth,
+  publicUser,
+  requireAdmin,
+  requireAuth,
+  signToken,
+} from './auth.js';
 
 const app = express();
-app.use(cors());
-app.use(express.json({ limit: '5mb' }));
+const allowedOrigins = process.env.FRONTEND_ORIGIN
+  ? process.env.FRONTEND_ORIGIN.split(',').map((s) => s.trim())
+  : true;
+app.use(cors({ origin: allowedOrigins }));
+app.use(express.json({ limit: '6mb' }));
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(here, '../..');
-const dataDir = path.resolve(here, '../data');
-const propsFile = path.join(dataDir, 'properties.json');
-const benchmarksFile = path.join(dataDir, 'benchmarks.json');
 
 const demoExe =
   process.env.PROPERTY_INDEX_EXE ||
@@ -22,47 +40,18 @@ const cliExe =
   process.env.PROPERTY_INDEX_CLI_EXE ||
   path.join(rootDir, 'cpp-engine/build-win/property_index_cli.exe');
 
-fs.mkdirSync(dataDir, { recursive: true });
+await initDatabase();
 
-const DEFAULT_PROPERTIES = [
-  { id: 1001, name: 'Green Valley Villas', location: 'Hyderabad', price: 6500000, bedrooms: 3, bathrooms: 3, area: 1450, type: 'Villa', description: 'Gated community villa near IT corridor with landscaped garden.' },
-  { id: 1002, name: 'Sunrise Residency', location: 'Hyderabad', price: 4500000, bedrooms: 2, bathrooms: 2, area: 1100, type: 'Apartment', description: 'East-facing corner flat with covered parking and clubhouse.' },
-  { id: 1003, name: 'Royal Heights', location: 'Secunderabad', price: 8500000, bedrooms: 3, bathrooms: 3, area: 1800, type: 'Apartment', description: 'Premium high-rise unit overlooking parklands and metro station.' },
-  { id: 1004, name: 'City View Suites', location: 'Hyderabad', price: 5500000, bedrooms: 2, bathrooms: 2, area: 1200, type: 'Apartment', description: 'Modern 2BHK residence ideal for young professionals.' },
-  { id: 1005, name: 'Lake Homes Estate', location: 'Kondapur', price: 7500000, bedrooms: 3, bathrooms: 3, area: 1600, type: 'Villa', description: 'Peaceful lakefront home with solar roof and EV charger.' },
-  { id: 1008, name: 'Cyber Towers Loft', location: 'HITEC City', price: 9800000, bedrooms: 4, bathrooms: 4, area: 2250, type: 'Penthouse', description: 'Spacious duplex loft steps away from major tech campuses.' },
-  { id: 1012, name: 'Banjara Crest', location: 'Banjara Hills', price: 14500000, bedrooms: 4, bathrooms: 5, area: 3100, type: 'Villa', description: 'Luxury hilltop villa with private terrace and home theater.' },
-  { id: 1015, name: 'Gardenia Studio', location: 'Gachibowli', price: 3200000, bedrooms: 1, bathrooms: 1, area: 680, type: 'Studio', description: 'Compact furnished studio apartment with gym access.' },
-  { id: 1020, name: 'Metro Park Court', location: 'Miyapur', price: 4800000, bedrooms: 2, bathrooms: 2, area: 1180, type: 'Apartment', description: 'Family-friendly community directly connected to metro line.' },
-  { id: 1025, name: 'Oakwood Terrace', location: 'Jubilee Hills', price: 12200000, bedrooms: 4, bathrooms: 4, area: 2650, type: 'Villa', description: 'Contemporary architecture with courtyard and security.' },
-];
-
-function loadJson(file, fallback) {
-  try {
-    if (fs.existsSync(file)) {
-      return JSON.parse(fs.readFileSync(file, 'utf8'));
-    }
-  } catch (err) {
-    console.error(`Failed reading ${file}:`, err.message);
-  }
-  return fallback;
-}
-
-function saveJson(file, data) {
-  fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
-}
-
-let properties = loadJson(propsFile, null);
-if (!Array.isArray(properties) || properties.length === 0) {
-  properties = [...DEFAULT_PROPERTIES];
-  saveJson(propsFile, properties);
-}
-
-let benchmarks = loadJson(benchmarksFile, []);
-if (!Array.isArray(benchmarks)) benchmarks = [];
+// ============================================================================
+// Helpers
+// ============================================================================
 
 function sanitizeField(val) {
   return String(val ?? '').replace(/[\t\r\n]+/g, ' ').trim();
+}
+
+function getAllPropsFromDb() {
+  return queryAll('SELECT * FROM properties ORDER BY id ASC');
 }
 
 function propToLine(p) {
@@ -89,12 +78,8 @@ function runCppCli(stdinPayload, timeoutMs = 120000) {
       reject(new Error('C++ engine timed out'));
     }, timeoutMs);
 
-    child.stdout.on('data', (chunk) => {
-      stdout += chunk.toString('utf8');
-    });
-    child.stderr.on('data', (chunk) => {
-      stderr += chunk.toString('utf8');
-    });
+    child.stdout.on('data', (chunk) => (stdout += chunk.toString('utf8')));
+    child.stderr.on('data', (chunk) => (stderr += chunk.toString('utf8')));
     child.on('error', (err) => {
       clearTimeout(timer);
       reject(new Error(`C++ CLI engine failed to start (${cliExe}): ${err.message}`));
@@ -133,7 +118,7 @@ function validatePropertyBody(body, requireId = true) {
     const id = Number(body.id);
     if (!Number.isInteger(id) || id <= 0) errors.push('Property ID must be a positive integer.');
   }
-  if (!body.name || !String(body.name).trim()) errors.push('Property name is required.');
+  if (!body.name || !String(body.name).trim()) errors.push('Property title/name is required.');
   if (!body.location || !String(body.location).trim()) errors.push('Location is required.');
   const price = Number(body.price);
   if (!Number.isFinite(price) || price < 0) errors.push('Price must be a non-negative number.');
@@ -146,18 +131,44 @@ function validatePropertyBody(body, requireId = true) {
   return errors;
 }
 
+function isValidImageUrl(url) {
+  if (!url) return true;
+  const s = String(url).trim();
+  return s.startsWith('https://') || s.startsWith('http://') || s.startsWith('data:image/');
+}
+
+function getUserFavoriteIds(userId) {
+  if (!userId) return new Set();
+  const rows = queryAll('SELECT property_id FROM favorites WHERE user_id = ?', [userId]);
+  return new Set(rows.map((r) => r.property_id));
+}
+
+function formatProperty(row, favSet = new Set()) {
+  if (!row) return null;
+  return {
+    ...row,
+    is_favorite: favSet.has(row.id),
+  };
+}
+
 // ============================================================================
 // Health & Original C++ Demo
 // ============================================================================
 
 app.get('/api/health', (_req, res) => {
+  const propCount = queryOne('SELECT COUNT(*) AS c FROM properties')?.c ?? 0;
+  const userCount = queryOne('SELECT COUNT(*) AS c FROM users')?.c ?? 0;
+  const bmCount = queryOne('SELECT COUNT(*) AS c FROM benchmarks')?.c ?? 0;
   res.json({
     status: 'ok',
     service: 'PropertyIndex Pro API',
+    database: 'SQLite (sql.js)',
+    dbPath: path.basename(getDbPath()),
     cliAvailable: fs.existsSync(cliExe),
     demoAvailable: fs.existsSync(demoExe),
-    propertyCount: properties.length,
-    benchmarkCount: benchmarks.length,
+    propertyCount: propCount,
+    userCount,
+    benchmarkCount: bmCount,
   });
 });
 
@@ -178,153 +189,429 @@ app.get('/api/engine-demo', (_req, res) => {
 });
 
 // ============================================================================
-// Property Management CRUD (synced across all 3 C++ trees)
+// Authentication & Profile
 // ============================================================================
 
-app.get('/api/properties', (req, res) => {
-  let result = [...properties];
-  const { location, minPrice, maxPrice, bedrooms, sortBy, order, q } = req.query;
+app.post('/api/auth/register', (req, res) => {
+  const name = sanitizeField(req.body.name);
+  const email = sanitizeField(req.body.email).toLowerCase();
+  const password = String(req.body.password || '');
+  const phone = sanitizeField(req.body.phone || '');
+
+  if (!name || name.length < 2) return res.status(400).json({ error: 'Name must be at least 2 characters.' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
+  if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+
+  const existing = queryOne('SELECT id FROM users WHERE email = ?', [email]);
+  if (existing) return res.status(409).json({ error: 'An account with this email already exists.' });
+
+  const hash = bcrypt.hashSync(password, 10);
+  runSql(
+    'INSERT INTO users (name, email, password_hash, role, phone) VALUES (?, ?, ?, ?, ?)',
+    [name, email, hash, 'user', phone],
+    true
+  );
+  const user = queryOne('SELECT id, name, email, role, phone, bio, created_at FROM users WHERE email = ?', [email]);
+  const token = signToken(user);
+  res.status(201).json({ token, user: publicUser(user) });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const email = sanitizeField(req.body.email).toLowerCase();
+  const password = String(req.body.password || '');
+  if (!email || !password) return res.status(400).json({ error: 'Email and password are required.' });
+
+  const user = queryOne('SELECT * FROM users WHERE email = ?', [email]);
+  if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+    return res.status(401).json({ error: 'Invalid email or password.' });
+  }
+  const token = signToken(user);
+  res.json({ token, user: publicUser(user) });
+});
+
+app.get('/api/auth/me', requireAuth, (req, res) => {
+  const favCount = queryOne('SELECT COUNT(*) AS c FROM favorites WHERE user_id = ?', [req.user.id])?.c ?? 0;
+  const myListings = queryOne('SELECT COUNT(*) AS c FROM properties WHERE owner_id = ?', [req.user.id])?.c ?? 0;
+  res.json({ user: publicUser(req.user), stats: { favorites: favCount, listings: myListings } });
+});
+
+app.put('/api/auth/profile', requireAuth, (req, res) => {
+  const name = sanitizeField(req.body.name ?? req.user.name);
+  const phone = sanitizeField(req.body.phone ?? req.user.phone);
+  const bio = sanitizeField(req.body.bio ?? req.user.bio);
+  if (!name || name.length < 2) return res.status(400).json({ error: 'Name must be at least 2 characters.' });
+
+  runSql('UPDATE users SET name = ?, phone = ?, bio = ? WHERE id = ?', [name, phone, bio, req.user.id], true);
+  // Keep owner_name consistent on user's properties
+  runSql('UPDATE properties SET owner_name = ? WHERE owner_id = ?', [name, req.user.id], true);
+
+  const updated = queryOne('SELECT id, name, email, role, phone, bio, created_at FROM users WHERE id = ?', [req.user.id]);
+  res.json({ user: publicUser(updated) });
+});
+
+// ============================================================================
+// Property Search, Filter, Pagination & CRUD
+// ============================================================================
+
+app.get('/api/properties/suggestions', (req, res) => {
+  const q = sanitizeField(req.query.q).toLowerCase();
+  if (!q) return res.json({ suggestions: [] });
+  const rows = queryAll(
+    `SELECT DISTINCT id, name, location, city FROM properties
+     WHERE LOWER(name) LIKE ? OR LOWER(location) LIKE ? OR LOWER(city) LIKE ? OR CAST(id AS TEXT) LIKE ?
+     LIMIT 8`,
+    [`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`]
+  );
+  res.json({ suggestions: rows });
+});
+
+app.get('/api/properties', optionalAuth, (req, res) => {
+  const where = [];
+  const params = [];
+  const { q, location, city, type, minPrice, maxPrice, bedrooms, bathrooms, minArea, status, ownerOnly, sortBy, order, page, limit } = req.query;
 
   if (q) {
-    const needle = String(q).toLowerCase();
-    result = result.filter(
-      (p) =>
-        String(p.id).includes(needle) ||
-        p.name.toLowerCase().includes(needle) ||
-        p.location.toLowerCase().includes(needle) ||
-        (p.type || '').toLowerCase().includes(needle)
-    );
+    const like = `%${sanitizeField(q).toLowerCase()}%`;
+    where.push('(LOWER(name) LIKE ? OR LOWER(location) LIKE ? OR LOWER(city) LIKE ? OR LOWER(type) LIKE ? OR CAST(id AS TEXT) LIKE ?)');
+    params.push(like, like, like, like, like);
   }
   if (location) {
-    const loc = String(location).toLowerCase();
-    result = result.filter((p) => p.location.toLowerCase().includes(loc));
+    where.push('LOWER(location) LIKE ?');
+    params.push(`%${sanitizeField(location).toLowerCase()}%`);
+  }
+  if (city) {
+    where.push('LOWER(city) LIKE ?');
+    params.push(`%${sanitizeField(city).toLowerCase()}%`);
+  }
+  if (type && type !== 'All') {
+    where.push('LOWER(type) = ?');
+    params.push(sanitizeField(type).toLowerCase());
+  }
+  if (status && status !== 'all') {
+    where.push('status = ?');
+    params.push(status === 'sold' ? 'sold' : 'available');
   }
   if (minPrice !== undefined && minPrice !== '') {
-    result = result.filter((p) => p.price >= Number(minPrice));
+    where.push('price >= ?');
+    params.push(Number(minPrice));
   }
   if (maxPrice !== undefined && maxPrice !== '') {
-    result = result.filter((p) => p.price <= Number(maxPrice));
+    where.push('price <= ?');
+    params.push(Number(maxPrice));
   }
   if (bedrooms !== undefined && bedrooms !== '') {
-    result = result.filter((p) => p.bedrooms >= Number(bedrooms));
+    where.push('bedrooms >= ?');
+    params.push(Number(bedrooms));
+  }
+  if (bathrooms !== undefined && bathrooms !== '') {
+    where.push('bathrooms >= ?');
+    params.push(Number(bathrooms));
+  }
+  if (minArea !== undefined && minArea !== '') {
+    where.push('area >= ?');
+    params.push(Number(minArea));
+  }
+  if (ownerOnly === 'true' && req.user) {
+    where.push('owner_id = ?');
+    params.push(req.user.id);
   }
 
-  const key = ['id', 'price', 'area', 'bedrooms', 'name'].includes(String(sortBy))
-    ? String(sortBy)
-    : 'id';
-  const dir = String(order).toLowerCase() === 'desc' ? -1 : 1;
-  result.sort((a, b) => (a[key] < b[key] ? -dir : a[key] > b[key] ? dir : 0));
-
-  const prices = properties.map((p) => Number(p.price) || 0);
-  const stats = {
-    total: properties.length,
-    filtered: result.length,
-    avgPrice: prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : 0,
-    minPrice: prices.length ? Math.min(...prices) : 0,
-    maxPrice: prices.length ? Math.max(...prices) : 0,
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const orderMap = {
+    id: 'id ASC',
+    price_asc: 'price ASC',
+    price_desc: 'price DESC',
+    newest: 'created_at DESC, id DESC',
+    area: 'area DESC',
+    price: String(order).toLowerCase() === 'desc' ? 'price DESC' : 'price ASC',
+    bedrooms: String(order).toLowerCase() === 'desc' ? 'bedrooms DESC' : 'bedrooms ASC',
+    name: String(order).toLowerCase() === 'desc' ? 'name DESC' : 'name ASC',
   };
+  const orderSql = orderMap[String(sortBy)] || 'id ASC';
 
-  res.json({ properties: result, stats });
+  const totalFiltered = queryOne(`SELECT COUNT(*) AS c FROM properties ${whereSql}`, params)?.c ?? 0;
+  const pageNum = Math.max(1, Number(page) || 1);
+  const pageSize = Math.max(1, Math.min(100, Number(limit) || 100));
+  const offset = (pageNum - 1) * pageSize;
+
+  const rows = queryAll(
+    `SELECT * FROM properties ${whereSql} ORDER BY ${orderSql} LIMIT ? OFFSET ?`,
+    [...params, pageSize, offset]
+  );
+
+  const favSet = getUserFavoriteIds(req.user?.id);
+  const agg = queryOne('SELECT COUNT(*) AS total, AVG(price) AS avgPrice, MIN(price) AS minPrice, MAX(price) AS maxPrice FROM properties');
+  const availCount = queryOne("SELECT COUNT(*) AS c FROM properties WHERE status = 'available'")?.c ?? 0;
+  const soldCount = queryOne("SELECT COUNT(*) AS c FROM properties WHERE status = 'sold'")?.c ?? 0;
+
+  res.json({
+    properties: rows.map((r) => formatProperty(r, favSet)),
+    pagination: { page: pageNum, limit: pageSize, total: totalFiltered, totalPages: Math.max(1, Math.ceil(totalFiltered / pageSize)) },
+    stats: {
+      total: agg?.total ?? 0,
+      filtered: totalFiltered,
+      available: availCount,
+      sold: soldCount,
+      avgPrice: Math.round(agg?.avgPrice ?? 0),
+      minPrice: agg?.minPrice ?? 0,
+      maxPrice: agg?.maxPrice ?? 0,
+    },
+  });
 });
 
-app.get('/api/properties/:id', async (req, res) => {
+app.get('/api/properties/:id', optionalAuth, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid property ID.' });
+  const row = queryOne('SELECT * FROM properties WHERE id = ?', [id]);
   try {
     const tree = normalizeTreeType(req.query.tree) || 'avl';
-    const data = await runCppCli(buildPropsInput('OP', properties, [`${tree}\tsearch\t${id}`]));
-    if (!data.operation.found) return res.status(404).json({ error: `Property ${id} not found.`, operation: data.operation });
-    res.json({ property: data.operation.record, tree, operation: data.operation });
+    const allProps = getAllPropsFromDb();
+    const data = await runCppCli(buildPropsInput('OP', allProps, [`${tree}\tsearch\t${id}`]));
+    if (!row || !data.operation.found) {
+      return res.status(404).json({ error: `Property ${id} not found.`, operation: data.operation });
+    }
+    const favSet = getUserFavoriteIds(req.user?.id);
+    res.json({
+      property: formatProperty(row, favSet),
+      tree,
+      operation: data.operation,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post('/api/properties', async (req, res) => {
+app.post('/api/properties', optionalAuth, async (req, res) => {
   const errors = validatePropertyBody(req.body, true);
   if (errors.length) return res.status(400).json({ error: errors.join(' ') });
+  if (!isValidImageUrl(req.body.image_url)) {
+    return res.status(400).json({ error: 'Image must be an http(s) URL or data:image URI.' });
+  }
   const id = Number(req.body.id);
-  if (properties.some((p) => p.id === id)) {
+  if (queryOne('SELECT id FROM properties WHERE id = ?', [id])) {
     return res.status(409).json({ error: `Property ID ${id} already exists (duplicate rejected).` });
   }
-  const rec = {
-    id,
-    name: sanitizeField(req.body.name),
-    location: sanitizeField(req.body.location),
-    price: Number(req.body.price),
-    bedrooms: Number(req.body.bedrooms ?? 1),
-    bathrooms: Number(req.body.bathrooms ?? 1),
-    area: Number(req.body.area ?? 0),
-    type: sanitizeField(req.body.type || 'Apartment'),
-    description: sanitizeField(req.body.description || ''),
-  };
-  properties.push(rec);
-  saveJson(propsFile, properties);
+
+  const ownerId = req.user ? req.user.id : null;
+  const ownerName = req.user ? req.user.name : sanitizeField(req.body.owner_name || 'Guest Owner');
+  const imageUrl = req.body.image_url ? String(req.body.image_url).trim() : SEED_IMAGES[id % SEED_IMAGES.length];
+  const status = req.body.status === 'sold' ? 'sold' : 'available';
+
+  runSql(
+    `INSERT INTO properties
+     (id, name, description, type, price, location, city, state, area, bedrooms, bathrooms, furnishing, owner_id, owner_name, image_url, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      sanitizeField(req.body.name),
+      sanitizeField(req.body.description || ''),
+      sanitizeField(req.body.type || 'Apartment'),
+      Number(req.body.price),
+      sanitizeField(req.body.location),
+      sanitizeField(req.body.city || 'Hyderabad'),
+      sanitizeField(req.body.state || 'Telangana'),
+      Number(req.body.area ?? 0),
+      Number(req.body.bedrooms ?? 1),
+      Number(req.body.bathrooms ?? 1),
+      sanitizeField(req.body.furnishing || 'Semi-Furnished'),
+      ownerId,
+      ownerName,
+      imageUrl,
+      status,
+    ],
+    true
+  );
+
+  const created = queryOne('SELECT * FROM properties WHERE id = ?', [id]);
   try {
-    const snapshot = await runCppCli(buildPropsInput('SNAPSHOT', properties));
-    res.status(201).json({ property: rec, snapshot });
+    const snapshot = await runCppCli(buildPropsInput('SNAPSHOT', getAllPropsFromDb()));
+    res.status(201).json({ property: created, snapshot });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.put('/api/properties/:id', async (req, res) => {
+app.put('/api/properties/:id', optionalAuth, async (req, res) => {
   const oldId = Number(req.params.id);
-  const idx = properties.findIndex((p) => p.id === oldId);
-  if (idx === -1) return res.status(404).json({ error: `Property ${oldId} not found.` });
+  const existing = queryOne('SELECT * FROM properties WHERE id = ?', [oldId]);
+  if (!existing) return res.status(404).json({ error: `Property ${oldId} not found.` });
+
+  if (existing.owner_id && req.user && req.user.role !== 'admin' && req.user.id !== existing.owner_id) {
+    return res.status(403).json({ error: 'You can only edit your own properties.' });
+  }
 
   const newId = req.body.id !== undefined ? Number(req.body.id) : oldId;
-  const errors = validatePropertyBody({ ...properties[idx], ...req.body, id: newId }, true);
+  const merged = { ...existing, ...req.body, id: newId };
+  const errors = validatePropertyBody(merged, true);
   if (errors.length) return res.status(400).json({ error: errors.join(' ') });
-  if (newId !== oldId && properties.some((p) => p.id === newId)) {
+  if (!isValidImageUrl(merged.image_url)) {
+    return res.status(400).json({ error: 'Invalid image URL.' });
+  }
+  if (newId !== oldId && queryOne('SELECT id FROM properties WHERE id = ?', [newId])) {
     return res.status(409).json({ error: `Target property ID ${newId} already exists.` });
   }
 
-  // Consistency-safe update: remove old key and insert new record
-  const updated = {
-    id: newId,
-    name: sanitizeField(req.body.name ?? properties[idx].name),
-    location: sanitizeField(req.body.location ?? properties[idx].location),
-    price: Number(req.body.price ?? properties[idx].price),
-    bedrooms: Number(req.body.bedrooms ?? properties[idx].bedrooms),
-    bathrooms: Number(req.body.bathrooms ?? properties[idx].bathrooms),
-    area: Number(req.body.area ?? properties[idx].area),
-    type: sanitizeField(req.body.type ?? properties[idx].type),
-    description: sanitizeField(req.body.description ?? properties[idx].description),
-  };
-  properties.splice(idx, 1);
-  properties.push(updated);
-  saveJson(propsFile, properties);
+  // Consistency-safe re-key: delete old key and insert new record
+  if (newId !== oldId) {
+    runSql('DELETE FROM properties WHERE id = ?', [oldId]);
+    runSql(
+      `INSERT INTO properties
+       (id, name, description, type, price, location, city, state, area, bedrooms, bathrooms, furnishing, owner_id, owner_name, image_url, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`,
+      [
+        newId,
+        sanitizeField(merged.name),
+        sanitizeField(merged.description || ''),
+        sanitizeField(merged.type || 'Apartment'),
+        Number(merged.price),
+        sanitizeField(merged.location),
+        sanitizeField(merged.city || 'Hyderabad'),
+        sanitizeField(merged.state || 'Telangana'),
+        Number(merged.area ?? 0),
+        Number(merged.bedrooms ?? 1),
+        Number(merged.bathrooms ?? 1),
+        sanitizeField(merged.furnishing || 'Semi-Furnished'),
+        existing.owner_id,
+        existing.owner_name,
+        merged.image_url || existing.image_url,
+        merged.status === 'sold' ? 'sold' : 'available',
+        existing.created_at,
+      ],
+      true
+    );
+  } else {
+    runSql(
+      `UPDATE properties
+       SET name=?, description=?, type=?, price=?, location=?, city=?, state=?, area=?, bedrooms=?, bathrooms=?, furnishing=?, image_url=?, status=?, updated_at=datetime('now')
+       WHERE id=?`,
+      [
+        sanitizeField(merged.name),
+        sanitizeField(merged.description || ''),
+        sanitizeField(merged.type || 'Apartment'),
+        Number(merged.price),
+        sanitizeField(merged.location),
+        sanitizeField(merged.city || 'Hyderabad'),
+        sanitizeField(merged.state || 'Telangana'),
+        Number(merged.area ?? 0),
+        Number(merged.bedrooms ?? 1),
+        Number(merged.bathrooms ?? 1),
+        sanitizeField(merged.furnishing || 'Semi-Furnished'),
+        merged.image_url || existing.image_url,
+        merged.status === 'sold' ? 'sold' : 'available',
+        oldId,
+      ],
+      true
+    );
+  }
 
+  const updated = queryOne('SELECT * FROM properties WHERE id = ?', [newId]);
   try {
-    const snapshot = await runCppCli(buildPropsInput('SNAPSHOT', properties));
+    const snapshot = await runCppCli(buildPropsInput('SNAPSHOT', getAllPropsFromDb()));
     res.json({ property: updated, rekeyed: newId !== oldId, snapshot });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.delete('/api/properties/:id', async (req, res) => {
+app.patch('/api/properties/:id/status', requireAuth, (req, res) => {
   const id = Number(req.params.id);
-  const idx = properties.findIndex((p) => p.id === id);
-  if (idx === -1) return res.status(404).json({ error: `Property ${id} not found.` });
-  const [removed] = properties.splice(idx, 1);
-  saveJson(propsFile, properties);
+  const existing = queryOne('SELECT * FROM properties WHERE id = ?', [id]);
+  if (!existing) return res.status(404).json({ error: 'Property not found.' });
+  if (existing.owner_id && req.user.role !== 'admin' && req.user.id !== existing.owner_id) {
+    return res.status(403).json({ error: 'Not authorized to change this property status.' });
+  }
+  const status = req.body.status === 'sold' ? 'sold' : 'available';
+  runSql("UPDATE properties SET status = ?, updated_at = datetime('now') WHERE id = ?", [status, id], true);
+  res.json({ property: queryOne('SELECT * FROM properties WHERE id = ?', [id]) });
+});
+
+app.delete('/api/properties/:id', optionalAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  const existing = queryOne('SELECT * FROM properties WHERE id = ?', [id]);
+  if (!existing) return res.status(404).json({ error: `Property ${id} not found.` });
+  if (existing.owner_id && req.user && req.user.role !== 'admin' && req.user.id !== existing.owner_id) {
+    return res.status(403).json({ error: 'You can only delete your own properties.' });
+  }
+  runSql('DELETE FROM properties WHERE id = ?', [id], true);
   try {
-    const snapshot = await runCppCli(buildPropsInput('SNAPSHOT', properties));
-    res.json({ deleted: removed, snapshot });
+    const snapshot = await runCppCli(buildPropsInput('SNAPSHOT', getAllPropsFromDb()));
+    res.json({ deleted: existing, snapshot });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
+// Favorites
+app.get('/api/favorites', requireAuth, (req, res) => {
+  const rows = queryAll(
+    `SELECT p.* FROM properties p
+     INNER JOIN favorites f ON f.property_id = p.id
+     WHERE f.user_id = ?
+     ORDER BY f.created_at DESC`,
+    [req.user.id]
+  );
+  res.json({ properties: rows.map((r) => ({ ...r, is_favorite: true })) });
+});
+
+app.post('/api/properties/:id/favorite', requireAuth, (req, res) => {
+  const propId = Number(req.params.id);
+  if (!queryOne('SELECT id FROM properties WHERE id = ?', [propId])) {
+    return res.status(404).json({ error: 'Property not found.' });
+  }
+  const existing = queryOne('SELECT 1 AS ok FROM favorites WHERE user_id = ? AND property_id = ?', [req.user.id, propId]);
+  if (existing) {
+    runSql('DELETE FROM favorites WHERE user_id = ? AND property_id = ?', [req.user.id, propId], true);
+    return res.json({ favorited: false, property_id: propId });
+  }
+  runSql('INSERT INTO favorites (user_id, property_id) VALUES (?, ?)', [req.user.id, propId], true);
+  res.json({ favorited: true, property_id: propId });
+});
+
 // ============================================================================
-// Tree Snapshot & Interactive Visualizer Operations (real C++ state)
+// Admin Dashboard API (Protected: admin role required)
+// ============================================================================
+
+app.get('/api/admin/stats', requireAuth, requireAdmin, (_req, res) => {
+  const totalUsers = queryOne('SELECT COUNT(*) AS c FROM users')?.c ?? 0;
+  const totalProperties = queryOne('SELECT COUNT(*) AS c FROM properties')?.c ?? 0;
+  const availableProperties = queryOne("SELECT COUNT(*) AS c FROM properties WHERE status = 'available'")?.c ?? 0;
+  const soldProperties = queryOne("SELECT COUNT(*) AS c FROM properties WHERE status = 'sold'")?.c ?? 0;
+  const totalBenchmarks = queryOne('SELECT COUNT(*) AS c FROM benchmarks')?.c ?? 0;
+  const recentProperties = queryAll('SELECT id, name, location, price, status, owner_name, created_at FROM properties ORDER BY created_at DESC, id DESC LIMIT 6');
+  const recentUsers = queryAll('SELECT id, name, email, role, created_at FROM users ORDER BY created_at DESC, id DESC LIMIT 6');
+  const byType = queryAll('SELECT type, COUNT(*) AS count FROM properties GROUP BY type ORDER BY count DESC');
+
+  res.json({
+    totalUsers,
+    totalProperties,
+    availableProperties,
+    soldProperties,
+    totalBenchmarks,
+    recentProperties,
+    recentUsers,
+    byType,
+  });
+});
+
+app.get('/api/admin/users', requireAuth, requireAdmin, (_req, res) => {
+  const users = queryAll('SELECT id, name, email, role, phone, created_at FROM users ORDER BY id ASC');
+  res.json({ users });
+});
+
+app.delete('/api/admin/users/:id', requireAuth, requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  if (id === req.user.id) return res.status(400).json({ error: 'Cannot delete your own admin account.' });
+  runSql('DELETE FROM users WHERE id = ?', [id], true);
+  res.json({ deleted: id });
+});
+
+// ============================================================================
+// Tree Snapshot & Interactive Visualizer Operations (Real C++17 Engine)
 // ============================================================================
 
 app.get('/api/trees', async (_req, res) => {
   try {
-    const snapshot = await runCppCli(buildPropsInput('SNAPSHOT', properties));
+    const snapshot = await runCppCli(buildPropsInput('SNAPSHOT', getAllPropsFromDb()));
     res.json(snapshot);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -335,14 +622,14 @@ app.get('/api/trees/:type', async (req, res) => {
   const tree = normalizeTreeType(req.params.type);
   if (!tree) return res.status(400).json({ error: 'Invalid tree type. Use bst, avl, or rb.' });
   try {
-    const snapshot = await runCppCli(buildPropsInput('SNAPSHOT', properties));
+    const snapshot = await runCppCli(buildPropsInput('SNAPSHOT', getAllPropsFromDb()));
     res.json({ ...snapshot[tree], validation: snapshot.validation[tree] });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post('/api/trees/:type/insert', async (req, res) => {
+app.post('/api/trees/:type/insert', optionalAuth, async (req, res) => {
   const tree = normalizeTreeType(req.params.type);
   if (!tree) return res.status(400).json({ error: 'Invalid tree type.' });
   const id = Number(req.body.id);
@@ -361,10 +648,15 @@ app.post('/api/trees/:type/insert', async (req, res) => {
     description: sanitizeField(req.body.description || 'Added from interactive tree visualizer.'),
   };
   try {
-    const out = await runCppCli(buildPropsInput('OP', properties, [`${tree}\tinsert\t${id}`, propToLine(rec)]));
+    const allProps = getAllPropsFromDb();
+    const out = await runCppCli(buildPropsInput('OP', allProps, [`${tree}\tinsert\t${id}`, propToLine(rec)]));
     if (out.operation.success && req.body.persist !== false) {
-      properties.push(rec);
-      saveJson(propsFile, properties);
+      runSql(
+        `INSERT OR IGNORE INTO properties (id, name, description, type, price, location, city, state, area, bedrooms, bathrooms, owner_id, owner_name, image_url, status)
+         VALUES (?, ?, ?, ?, ?, ?, 'Hyderabad', 'Telangana', ?, ?, ?, ?, ?, ?, 'available')`,
+        [rec.id, rec.name, rec.description, rec.type, rec.price, rec.location, rec.area, rec.bedrooms, rec.bathrooms, req.user?.id ?? null, req.user?.name ?? 'Visualizer Demo', SEED_IMAGES[rec.id % SEED_IMAGES.length]],
+        true
+      );
     }
     res.json(out);
   } catch (err) {
@@ -378,7 +670,7 @@ app.post('/api/trees/:type/search', async (req, res) => {
   const id = Number(req.body.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'Search ID must be an integer.' });
   try {
-    const out = await runCppCli(buildPropsInput('OP', properties, [`${tree}\tsearch\t${id}`]));
+    const out = await runCppCli(buildPropsInput('OP', getAllPropsFromDb(), [`${tree}\tsearch\t${id}`]));
     res.json(out);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -391,10 +683,9 @@ app.post('/api/trees/:type/delete', async (req, res) => {
   const id = Number(req.body.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'Delete ID must be an integer.' });
   try {
-    const out = await runCppCli(buildPropsInput('OP', properties, [`${tree}\tdelete\t${id}`]));
+    const out = await runCppCli(buildPropsInput('OP', getAllPropsFromDb(), [`${tree}\tdelete\t${id}`]));
     if (out.operation.success && req.body.persist !== false) {
-      properties = properties.filter((p) => p.id !== id);
-      saveJson(propsFile, properties);
+      runSql('DELETE FROM properties WHERE id = ?', [id], true);
     }
     res.json(out);
   } catch (err) {
@@ -411,7 +702,7 @@ app.post('/api/trees/:type/range', async (req, res) => {
     return res.status(400).json({ error: 'Range bounds lo and hi must be integers with lo <= hi.' });
   }
   try {
-    const out = await runCppCli(buildPropsInput('OP', properties, [`${tree}\trange\t${lo}\t${hi}`]));
+    const out = await runCppCli(buildPropsInput('OP', getAllPropsFromDb(), [`${tree}\trange\t${lo}\t${hi}`]));
     res.json(out);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -425,7 +716,7 @@ app.get('/api/trees/:type/traversal', async (req, res) => {
     ? String(req.query.order)
     : 'inorder';
   try {
-    const out = await runCppCli(buildPropsInput('OP', properties, [`${tree}\ttraversal\t${order}`]));
+    const out = await runCppCli(buildPropsInput('OP', getAllPropsFromDb(), [`${tree}\ttraversal\t${order}`]));
     res.json({ order, records: out.extra, operation: out.operation });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -436,7 +727,7 @@ app.get('/api/trees/:type/metrics', async (req, res) => {
   const tree = normalizeTreeType(req.params.type);
   if (!tree) return res.status(400).json({ error: 'Invalid tree type.' });
   try {
-    const snapshot = await runCppCli(buildPropsInput('SNAPSHOT', properties));
+    const snapshot = await runCppCli(buildPropsInput('SNAPSHOT', getAllPropsFromDb()));
     res.json({ metrics: snapshot[tree].metrics, validation: snapshot.validation[tree] });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -448,7 +739,7 @@ app.post('/api/trees/:type/minmax', async (req, res) => {
   if (!tree) return res.status(400).json({ error: 'Invalid tree type.' });
   const key = Number(req.body.id ?? 0);
   try {
-    const out = await runCppCli(buildPropsInput('OP', properties, [`${tree}\tminmax\t${key}`]));
+    const out = await runCppCli(buildPropsInput('OP', getAllPropsFromDb(), [`${tree}\tminmax\t${key}`]));
     res.json(out.extra);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -456,23 +747,43 @@ app.post('/api/trees/:type/minmax', async (req, res) => {
 });
 
 app.post('/api/trees/reset', async (_req, res) => {
-  properties = [...DEFAULT_PROPERTIES];
-  saveJson(propsFile, properties);
+  runSql('DELETE FROM properties');
+  const admin = queryOne("SELECT id, name FROM users WHERE role = 'admin' LIMIT 1");
+  const defaults = [
+    [1001, 'Green Valley Villas', 'Gachibowli', 6500000, 3, 3, 1450, 'Villa', SEED_IMAGES[0]],
+    [1002, 'Sunrise Residency', 'Madhapur', 4500000, 2, 2, 1100, 'Apartment', SEED_IMAGES[1]],
+    [1003, 'Royal Heights', 'Secunderabad', 8500000, 3, 3, 1800, 'Apartment', SEED_IMAGES[2]],
+    [1004, 'City View Suites', 'Begumpet', 5500000, 2, 2, 1200, 'Apartment', SEED_IMAGES[3]],
+    [1005, 'Lake Homes Estate', 'Kondapur', 7500000, 3, 3, 1600, 'Villa', SEED_IMAGES[4]],
+    [1008, 'Cyber Towers Loft', 'HITEC City', 9800000, 4, 4, 2250, 'Penthouse', SEED_IMAGES[5]],
+    [1012, 'Banjara Crest', 'Banjara Hills', 14500000, 4, 5, 3100, 'Villa', SEED_IMAGES[6]],
+    [1015, 'Gardenia Studio', 'Gachibowli', 3200000, 1, 1, 680, 'Studio', SEED_IMAGES[7]],
+    [1020, 'Metro Park Court', 'Miyapur', 4800000, 2, 2, 1180, 'Apartment', SEED_IMAGES[8]],
+    [1025, 'Oakwood Terrace', 'Jubilee Hills', 12200000, 4, 4, 2650, 'Villa', SEED_IMAGES[9]],
+  ];
+  for (const [id, name, loc, price, bed, bath, area, type, img] of defaults) {
+    runSql(
+      `INSERT INTO properties (id, name, location, city, state, price, bedrooms, bathrooms, area, type, owner_id, owner_name, image_url, status)
+       VALUES (?, ?, ?, 'Hyderabad', 'Telangana', ?, ?, ?, ?, ?, ?, ?, ?, 'available')`,
+      [id, name, loc, price, bed, bath, area, type, admin?.id ?? null, admin?.name ?? 'Admin', img]
+    );
+  }
+  persistDb();
   try {
-    const snapshot = await runCppCli(buildPropsInput('SNAPSHOT', properties));
-    res.json({ reset: true, count: properties.length, snapshot });
+    const snapshot = await runCppCli(buildPropsInput('SNAPSHOT', getAllPropsFromDb()));
+    res.json({ reset: true, count: defaults.length, snapshot });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
 // ============================================================================
-// Validation Endpoints
+// Validation & Benchmarks (SQLite-persisted)
 // ============================================================================
 
 app.get('/api/validation', async (_req, res) => {
   try {
-    const data = await runCppCli(buildPropsInput('VALIDATE', properties));
+    const data = await runCppCli(buildPropsInput('VALIDATE', getAllPropsFromDb()));
     res.json(data);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -481,16 +792,12 @@ app.get('/api/validation', async (_req, res) => {
 
 app.post('/api/validation/run', async (_req, res) => {
   try {
-    const data = await runCppCli(buildPropsInput('VALIDATE', properties));
+    const data = await runCppCli(buildPropsInput('VALIDATE', getAllPropsFromDb()));
     res.json({ ...data, checkedAt: new Date().toISOString() });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
-
-// ============================================================================
-// Benchmark Laboratory Endpoints (Real C++ std::chrono::steady_clock)
-// ============================================================================
 
 app.post('/api/benchmark/run', async (req, res) => {
   const workload = ['random', 'sorted', 'reverse', 'duplicates'].includes(String(req.body.workload))
@@ -503,31 +810,53 @@ app.post('/api/benchmark/run', async (req, res) => {
   try {
     const payload = `BENCHMARK\n${workload}\t${size}\t${trials}\t${seed}\n`;
     const result = await runCppCli(payload, 180000);
-    const entry = {
-      id: `bm-${Date.now()}`,
-      timestamp: new Date().toISOString(),
-      ...result,
-    };
-    benchmarks.unshift(entry);
-    benchmarks = benchmarks.slice(0, 30);
-    saveJson(benchmarksFile, benchmarks);
-    res.json(entry);
+    const id = `bm-${Date.now()}`;
+    const timestamp = new Date().toISOString();
+    runSql(
+      `INSERT INTO benchmarks (id, workload, size, trials, seed, bst_skipped, note, results_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, workload, size, trials, seed, result.bstSkippedForSkewTime ? 1 : 0, result.note || '', JSON.stringify(result.results || []), timestamp],
+      true
+    );
+    res.json({ id, timestamp, ...result });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
 app.get('/api/benchmark/results', (_req, res) => {
-  res.json({ results: benchmarks });
+  const rows = queryAll('SELECT * FROM benchmarks ORDER BY created_at DESC LIMIT 30');
+  const results = rows.map((r) => ({
+    id: r.id,
+    timestamp: r.created_at,
+    workload: r.workload,
+    size: r.size,
+    trials: r.trials,
+    seed: r.seed,
+    bstSkippedForSkewTime: Boolean(r.bst_skipped),
+    note: r.note,
+    results: JSON.parse(r.results_json),
+  }));
+  res.json({ results });
 });
 
 app.get('/api/benchmark/results/:id', (req, res) => {
-  const found = benchmarks.find((b) => b.id === req.params.id);
-  if (!found) return res.status(404).json({ error: 'Benchmark result not found.' });
-  res.json(found);
+  const r = queryOne('SELECT * FROM benchmarks WHERE id = ?', [req.params.id]);
+  if (!r) return res.status(404).json({ error: 'Benchmark result not found.' });
+  res.json({
+    id: r.id,
+    timestamp: r.created_at,
+    workload: r.workload,
+    size: r.size,
+    trials: r.trials,
+    seed: r.seed,
+    bstSkippedForSkewTime: Boolean(r.bst_skipped),
+    note: r.note,
+    results: JSON.parse(r.results_json),
+  });
 });
 
-// Serve built frontend in production (e.g., Render single-service Docker deploy)
+// Serve built frontend in production (Render single-service Docker deploy)
 const frontendDist = path.join(rootDir, 'frontend/dist');
 if (process.env.NODE_ENV === 'production' && fs.existsSync(frontendDist)) {
   app.use(express.static(frontendDist));
@@ -539,6 +868,6 @@ if (process.env.NODE_ENV === 'production' && fs.existsSync(frontendDist)) {
 
 const port = Number(process.env.PORT) || 5000;
 app.listen(port, '0.0.0.0', () => {
-  console.log(`PropertyIndex Pro API running on http://0.0.0.0:${port}`);
-  console.log(`Using C++ CLI engine: ${cliExe}`);
+  console.log(`PropertyIndex Pro API v2 running on http://0.0.0.0:${port}`);
+  console.log(`Database: ${getDbPath()} | C++ CLI: ${cliExe}`);
 });

@@ -4,23 +4,49 @@ export const API_BASE =
   import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, '') ||
   (import.meta.env.PROD ? '' : 'http://localhost:5000');
 
+export const TOKEN_KEY = 'propertyindex_jwt_v1';
+
 const client = axios.create({
   baseURL: API_BASE,
   timeout: 180000,
   headers: { 'Content-Type': 'application/json' },
 });
 
+client.interceptors.request.use((config) => {
+  const token = window.localStorage.getItem(TOKEN_KEY);
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
 export const api = {
   health: () => client.get('/api/health').then((r) => r.data),
   engineDemo: () => client.get('/api/engine-demo').then((r) => r.data),
 
-  // Properties CRUD
+  // Auth & Profile
+  register: (data) => client.post('/api/auth/register', data).then((r) => r.data),
+  login: (data) => client.post('/api/auth/login', data).then((r) => r.data),
+  me: () => client.get('/api/auth/me').then((r) => r.data),
+  updateProfile: (data) => client.put('/api/auth/profile', data).then((r) => r.data),
+
+  // Properties CRUD & Search
   getProperties: (params = {}) => client.get('/api/properties', { params }).then((r) => r.data),
+  suggestions: (q) => client.get('/api/properties/suggestions', { params: { q } }).then((r) => r.data),
   getProperty: (id, tree = 'avl') =>
     client.get(`/api/properties/${id}`, { params: { tree } }).then((r) => r.data),
   createProperty: (data) => client.post('/api/properties', data).then((r) => r.data),
   updateProperty: (id, data) => client.put(`/api/properties/${id}`, data).then((r) => r.data),
+  updatePropertyStatus: (id, status) =>
+    client.patch(`/api/properties/${id}/status`, { status }).then((r) => r.data),
   deleteProperty: (id) => client.delete(`/api/properties/${id}`).then((r) => r.data),
+  toggleFavorite: (id) => client.post(`/api/properties/${id}/favorite`).then((r) => r.data),
+  getFavorites: () => client.get('/api/favorites').then((r) => r.data),
+
+  // Admin
+  adminStats: () => client.get('/api/admin/stats').then((r) => r.data),
+  adminUsers: () => client.get('/api/admin/users').then((r) => r.data),
+  adminDeleteUser: (id) => client.delete(`/api/admin/users/${id}`).then((r) => r.data),
 
   // Trees
   getAllTrees: () => client.get('/api/trees').then((r) => r.data),

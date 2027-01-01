@@ -2,32 +2,44 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { AuthProvider } from './context/AuthContext';
+import { AdminPage } from './pages/AdminPage';
+import { AuthPage } from './pages/AuthPage';
 import { BenchmarkLabPage } from './pages/BenchmarkLabPage';
 import { ComparisonPage } from './pages/ComparisonPage';
+import { DashboardPage } from './pages/DashboardPage';
 import { DocsPage } from './pages/DocsPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { PropertiesPage } from './pages/PropertiesPage';
+import { PropertyDetailPage } from './pages/PropertyDetailPage';
 import { TreeVisualizerPage } from './pages/TreeVisualizerPage';
 import './style.css';
 
 function App() {
   return (
-    <BrowserRouter>
-      <Layout>
-        <Routes>
-          <Route path="/" element={<OverviewPage />} />
-          <Route path="/properties" element={<PropertiesPage />} />
-          <Route path="/visualizer" element={<TreeVisualizerPage />} />
-          <Route path="/bst" element={<Navigate to="/visualizer?tree=bst" replace />} />
-          <Route path="/avl" element={<Navigate to="/visualizer?tree=avl" replace />} />
-          <Route path="/rb" element={<Navigate to="/visualizer?tree=rb" replace />} />
-          <Route path="/comparison" element={<ComparisonPage />} />
-          <Route path="/benchmark" element={<BenchmarkLabPage />} />
-          <Route path="/docs" element={<DocsPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Layout>
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <Layout>
+          <Routes>
+            <Route path="/" element={<OverviewPage />} />
+            <Route path="/login" element={<AuthPage mode="login" />} />
+            <Route path="/register" element={<AuthPage mode="register" />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/admin" element={<AdminPage />} />
+            <Route path="/properties" element={<PropertiesPage />} />
+            <Route path="/properties/:id" element={<PropertyDetailPage />} />
+            <Route path="/visualizer" element={<TreeVisualizerPage />} />
+            <Route path="/bst" element={<Navigate to="/visualizer?tree=bst" replace />} />
+            <Route path="/avl" element={<Navigate to="/visualizer?tree=avl" replace />} />
+            <Route path="/rb" element={<Navigate to="/visualizer?tree=rb" replace />} />
+            <Route path="/comparison" element={<ComparisonPage />} />
+            <Route path="/benchmark" element={<BenchmarkLabPage />} />
+            <Route path="/docs" element={<DocsPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Layout>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
 
