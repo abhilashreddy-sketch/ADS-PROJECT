@@ -68,6 +68,10 @@ export const api = {
   // Benchmarks
   runBenchmark: (payload) => client.post('/api/benchmark/run', payload).then((r) => r.data),
   getBenchmarks: () => client.get('/api/benchmark/results').then((r) => r.data),
+
+  // Real C++17 Source Code Explorer
+  getSourceFiles: () => client.get('/api/source/files').then((r) => r.data),
+  getSourceFile: (id) => client.get('/api/source/file', { params: { id } }).then((r) => r.data),
 };
 
 export function formatINR(value) {

@@ -18,6 +18,12 @@ COPY --from=cpp-builder /app/cpp-engine/property_index /app/cpp-engine/build/pro
 COPY --from=cpp-builder /app/cpp-engine/property_index_cli /app/cpp-engine/build/property_index_cli
 COPY --from=frontend-builder /app/frontend/dist /app/frontend/dist
 
+# Copy actual C++17 source files so the live C++ Code Explorer reads real repository code
+COPY cpp-engine/include /app/cpp-engine/include
+COPY cpp-engine/src /app/cpp-engine/src
+COPY cpp-engine/tests /app/cpp-engine/tests
+COPY cpp-contributions /app/cpp-contributions
+
 WORKDIR /app/backend
 COPY backend/package*.json ./
 RUN npm ci --omit=dev

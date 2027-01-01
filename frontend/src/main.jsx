@@ -6,13 +6,16 @@ import { AuthProvider } from './context/AuthContext';
 import { AdminPage } from './pages/AdminPage';
 import { AuthPage } from './pages/AuthPage';
 import { BenchmarkLabPage } from './pages/BenchmarkLabPage';
+import { CodeExplorerPage } from './pages/CodeExplorerPage';
 import { ComparisonPage } from './pages/ComparisonPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DocsPage } from './pages/DocsPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { PropertiesPage } from './pages/PropertiesPage';
 import { PropertyDetailPage } from './pages/PropertyDetailPage';
+import { TreeOperationsPage } from './pages/TreeOperationsPage';
 import { TreeVisualizerPage } from './pages/TreeVisualizerPage';
+import { ValidationPage } from './pages/ValidationPage';
 import './style.css';
 
 function App() {
@@ -28,6 +31,9 @@ function App() {
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/properties" element={<PropertiesPage />} />
             <Route path="/properties/:id" element={<PropertyDetailPage />} />
+            <Route path="/code-explorer" element={<CodeExplorerPage />} />
+            <Route path="/operations" element={<TreeOperationsPage />} />
+            <Route path="/validation" element={<ValidationPage />} />
             <Route path="/visualizer" element={<TreeVisualizerPage />} />
             <Route path="/bst" element={<Navigate to="/visualizer?tree=bst" replace />} />
             <Route path="/avl" element={<Navigate to="/visualizer?tree=avl" replace />} />

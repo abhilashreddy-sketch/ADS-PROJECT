@@ -856,6 +856,113 @@ app.get('/api/benchmark/results/:id', (req, res) => {
   });
 });
 
+// ============================================================================
+// Actual C++17 Source Code Explorer (Allow-listed read-only access)
+// ============================================================================
+
+const SOURCE_FILES = [
+  {
+    id: 'hpp',
+    path: 'cpp-engine/include/property_index.hpp',
+    title: 'Core Engine Header (BST, AVL, Red-Black)',
+    group: 'cpp-engine',
+    complexity: 'BST O(log n)/O(n) · AVL O(log n) · RB O(log n)',
+    summary: 'Complete custom C++17 implementations of BST (iterative), AVLTree (LL/RR/LR/RL), and RBTree (CLRS NIL sentinel + insert/delete fix-ups) with validators and JSON serializers.',
+    functions: ['BST::insertWithTrace', 'BST::eraseWithTrace', 'BST::rangeQuery', 'AVLTree::rotateLeft', 'AVLTree::rotateRight', 'AVLTree::rebalance', 'RBTree::insertFix', 'RBTree::deleteFix', 'validate'],
+  },
+  {
+    id: 'cli',
+    path: 'cpp-engine/src/json_engine.cpp',
+    title: 'JSON CLI & Benchmark Engine',
+    group: 'cpp-engine',
+    complexity: 'Benchmark O(n log n) balanced',
+    summary: 'Reads SNAPSHOT, OP, VALIDATE, and BENCHMARK commands via stdin and emits strictly valid JSON to stdout using std::chrono::steady_clock.',
+    functions: ['runSingleBenchmark', 'parsePropLine', 'validationToJson', 'opResultToJson', 'main'],
+  },
+  {
+    id: 'main',
+    path: 'cpp-engine/src/main.cpp',
+    title: 'Standalone Demo Executable',
+    group: 'cpp-engine',
+    complexity: 'O(n log n)',
+    summary: 'Minimal command-line demo comparing BST, AVL, and Red-Black heights, inorder/level-order traversals, range query, and delete.',
+    functions: ['main'],
+  },
+  {
+    id: 'tests',
+    path: 'cpp-engine/tests/full_tests.cpp',
+    title: 'Automated Tests & 200k Stress Test',
+    group: 'cpp-engine',
+    complexity: '938 assertions · N = 200,000',
+    summary: 'Covers edge cases, leaf/1-child/2-child/root deletes, AVL LL/RR/LR/RL rotations, randomized differential testing, and 200,000 unique keys.',
+    functions: ['testEdgeCasesAndOps', 'testAVLRotations', 'testDifferentialRandomized', 'test200kUniqueKeys'],
+  },
+  {
+    id: 'm1',
+    path: 'cpp-contributions/01_BST.cpp',
+    title: 'Member 1 — Custom BST',
+    group: 'cpp-contributions',
+    complexity: 'Avg O(log n) · Worst O(n)',
+    summary: 'Iterative stack-safe Binary Search Tree implementing ITree.',
+    functions: ['insert', 'search', 'erase', 'height', 'rangeQuery', 'validate'],
+  },
+  {
+    id: 'm2',
+    path: 'cpp-contributions/02_AVL.cpp',
+    title: 'Member 2 — Custom AVL Tree',
+    group: 'cpp-contributions',
+    complexity: 'Guaranteed O(log n)',
+    summary: 'Height-balanced BST with LL, RR, LR, RL rotations and AVL validator.',
+    functions: ['rotateLeft', 'rotateRight', 'rebalance', 'insert', 'erase', 'validate'],
+  },
+  {
+    id: 'm3',
+    path: 'cpp-contributions/03_RedBlack.cpp',
+    title: 'Member 3 — Custom Red-Black Tree',
+    group: 'cpp-contributions',
+    complexity: 'Guaranteed O(log n)',
+    summary: 'CLRS Red-Black Tree with shared black NIL sentinel, insert/delete fix-ups.',
+    functions: ['leftRotate', 'rightRotate', 'fixInsert', 'fixDelete', 'validate'],
+  },
+  {
+    id: 'm4',
+    path: 'cpp-contributions/04_TreeOperations.cpp',
+    title: 'Member 4 — Integrated Operations',
+    group: 'cpp-contributions',
+    complexity: 'Traversals O(n) · Range O(h + k)',
+    summary: 'Connects traversals, min/max, pred/succ, and range queries across all three ITree instances.',
+    functions: ['printOrderedIds', 'inspectOneTree', 'runCommonOperationsDemo'],
+  },
+  {
+    id: 'm5',
+    path: 'cpp-contributions/05_ValidationBenchmark.cpp',
+    title: 'Member 5 — Validation & Benchmark',
+    group: 'cpp-contributions',
+    complexity: 'Validation O(n) · N = 200,000',
+    summary: 'Workload generators, differential testing vs sorted vector, and 200k stress benchmark.',
+    functions: ['makeWorkload', 'runDifferentialTest', 'benchmarkOne', 'main'],
+  },
+];
+
+app.get('/api/source/files', (_req, res) => {
+  res.json({
+    files: SOURCE_FILES.map((f) => ({
+      ...f,
+      available: fs.existsSync(path.join(rootDir, f.path)),
+    })),
+  });
+});
+
+app.get('/api/source/file', (req, res) => {
+  const id = String(req.query.id || '');
+  const meta = SOURCE_FILES.find((f) => f.id === id);
+  if (!meta) return res.status(404).json({ error: 'Source file not found in allow-list.' });
+  const abs = path.join(rootDir, meta.path);
+  if (!fs.existsSync(abs)) return res.status(404).json({ error: `Source file missing on disk: ${meta.path}` });
+  const content = fs.readFileSync(abs, 'utf8');
+  res.json({ ...meta, lines: content.split('\n').length, content });
+});
+
 // Serve built frontend in production (Render single-service Docker deploy)
 const frontendDist = path.join(rootDir, 'frontend/dist');
 if (process.env.NODE_ENV === 'production' && fs.existsSync(frontendDist)) {
