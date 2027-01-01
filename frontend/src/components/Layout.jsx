@@ -7,9 +7,10 @@ const MAIN_NAV = [
   { to: '/', label: 'Home' },
   { to: '/properties?listing_type=buy', label: 'Buy' },
   { to: '/properties?listing_type=rent', label: 'Rent' },
+  { to: '/properties?listing_type=commercial', label: 'Commercial' },
   { to: '/properties', label: 'Explore' },
-  { to: '/team', label: 'Team Contributions' },
-  { to: '/about', label: 'About' },
+  { to: '/properties?action=sell', label: 'Sell' },
+  { to: '/about', label: 'About Us' },
 ];
 
 export function Layout({ children }) {
@@ -47,10 +48,9 @@ export function Layout({ children }) {
             ))}
             <Link
               to="/properties"
-              className="text-sm font-medium text-slate-700 transition hover:text-[#0284c7]"
-            >
-              Sell
-            </Link>
+              className="hidden"
+              aria-hidden="true"
+            />
           </nav>
 
           <div className="flex items-center gap-2.5">

@@ -11,11 +11,9 @@ import { CodeExplorerPage } from './pages/CodeExplorerPage';
 import { ComparisonPage } from './pages/ComparisonPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DocsPage } from './pages/DocsPage';
-import { MemberContributionPage } from './pages/MemberContributionPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { PropertiesPage } from './pages/PropertiesPage';
 import { PropertyDetailPage } from './pages/PropertyDetailPage';
-import { TeamPage } from './pages/TeamPage';
 import { TreeOperationsPage } from './pages/TreeOperationsPage';
 import { TreeVisualizerPage } from './pages/TreeVisualizerPage';
 import { ValidationPage } from './pages/ValidationPage';
@@ -29,8 +27,8 @@ function App() {
           <Routes>
             <Route path="/" element={<OverviewPage />} />
             <Route path="/about" element={<AboutPage />} />
-            <Route path="/team" element={<TeamPage />} />
-            <Route path="/team/:slug" element={<MemberContributionPage />} />
+            <Route path="/team" element={<Navigate to="/" replace />} />
+            <Route path="/team/:slug" element={<Navigate to="/" replace />} />
             <Route path="/login" element={<AuthPage mode="login" />} />
             <Route path="/register" element={<AuthPage mode="register" />} />
             <Route path="/dashboard" element={<DashboardPage />} />

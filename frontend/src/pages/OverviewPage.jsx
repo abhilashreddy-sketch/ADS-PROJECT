@@ -258,6 +258,29 @@ export function OverviewPage() {
             </div>
           ))}
         </div>
+
+        {/* Subtle customer-facing platform capabilities */}
+        <div className="mt-10 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
+          <h3 className="text-lg font-bold text-[#0f172a]">How Our Platform Works</h3>
+          <p className="mt-1 text-sm text-slate-600">
+            Five engineered capabilities working behind the scenes to deliver a fast, dependable property search experience.
+          </p>
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {[
+              ['01', 'Smart Property Indexing', 'Organized records for rapid lookup across every listing.'],
+              ['02', 'Search Optimization', 'Balanced retrieval that stays quick as inventory grows.'],
+              ['03', 'Reliable Index Updates', 'Smooth, accurate additions, edits, and removals.'],
+              ['04', 'Advanced Discovery', 'Range filtering, sorted browsing, and instant details.'],
+              ['05', 'Verified Search Quality', 'Continuous checks for accuracy and consistent speed.'],
+            ].map(([num, title, desc]) => (
+              <div key={num} className="rounded-xl bg-slate-50 p-4">
+                <div className="text-xs font-bold text-[#0284c7]">{num}</div>
+                <div className="mt-1 text-sm font-bold text-[#0f172a]">{title}</div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">{desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
       </section>
 
       {/* Recently Added */}
