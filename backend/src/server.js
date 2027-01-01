@@ -268,7 +268,12 @@ app.get('/api/properties/suggestions', (req, res) => {
 app.get('/api/properties', optionalAuth, (req, res) => {
   const where = [];
   const params = [];
-  const { q, location, city, type, minPrice, maxPrice, bedrooms, bathrooms, minArea, status, ownerOnly, sortBy, order, page, limit } = req.query;
+  const { q, location, city, type, listing_type, minPrice, maxPrice, bedrooms, bathrooms, minArea, status, ownerOnly, sortBy, order, page, limit } = req.query;
+
+  if (listing_type && listing_type !== 'all') {
+    where.push('LOWER(listing_type) = ?');
+    params.push(sanitizeField(listing_type).toLowerCase());
+  }
 
   if (q) {
     const like = `%${sanitizeField(q).toLowerCase()}%`;

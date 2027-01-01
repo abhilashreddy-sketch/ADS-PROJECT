@@ -1,323 +1,308 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
-  Activity,
-  ArrowRight,
-  Building2,
+  Bath,
+  BedDouble,
   CheckCircle2,
-  Gauge,
-  GitFork,
-  Play,
-  RefreshCw,
+  MapPin,
+  Maximize2,
+  Search,
   ShieldCheck,
+  Sparkles,
   TrendingUp,
 } from 'lucide-react';
 import { api, formatINR } from '../services/api';
 
-export function OverviewPage() {
-  const [propsStats, setPropsStats] = useState(null);
-  const [trees, setTrees] = useState(null);
-  const [benchmarks, setBenchmarks] = useState([]);
-  const [demoOut, setDemoOut] = useState('Click "Run C++ Demo" to execute the compiled custom tree engine.');
-  const [busyDemo, setBusyDemo] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+const HERO_IMAGE =
+  'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1800&q=85';
 
-  const loadDashboard = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const [p, t, b] = await Promise.all([
-        api.getProperties(),
-        api.getAllTrees(),
-        api.getBenchmarks(),
-      ]);
-      setPropsStats(p.stats);
-      setTrees(t);
-      setBenchmarks(b.results || []);
-    } catch (err) {
-      setError(err.response?.data?.error || err.message || 'Failed to reach Express backend.');
-    } finally {
-      setLoading(false);
-    }
-  };
+const POPULAR_LOCATIONS = [
+  { name: 'Gachibowli', city: 'Hyderabad', img: 'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=600&q=80' },
+  { name: 'HITEC City', city: 'Hyderabad', img: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=600&q=80' },
+  { name: 'Banjara Hills', city: 'Hyderabad', img: 'https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=600&q=80' },
+  { name: 'Kondapur', city: 'Hyderabad', img: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80' },
+];
+
+const SAMPLE_TESTIMONIALS = [
+  { name: 'Ananya K.', role: 'Homebuyer · Sample Review', quote: 'Finding a 3BHK near the IT corridor took minutes instead of days. Clean listings and accurate filters.' },
+  { name: 'Rohan M.', role: 'Property Owner · Sample Review', quote: 'Listing my villa was effortless and I could track inquiries and mark availability in one place.' },
+  { name: 'Priya S.', role: 'Tenant · Sample Review', quote: 'Loved saving my favorites and comparing prices side-by-side without cluttered pop-ups.' },
+];
+
+export function OverviewPage() {
+  const navigate = useNavigate();
+  const [featured, setFeatured] = useState([]);
+  const [recent, setRecent] = useState([]);
+  const [stats, setStats] = useState(null);
+
+  const [tab, setTab] = useState('buy');
+  const [location, setLocation] = useState('');
+  const [type, setType] = useState('All');
+  const [bedrooms, setBedrooms] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
 
   useEffect(() => {
-    loadDashboard();
+    api
+      .getProperties({ limit: 6, sortBy: 'newest' })
+      .then((res) => {
+        const items = res.properties || [];
+        setFeatured(items.slice(0, 3));
+        setRecent(items.slice(0, 6));
+        setStats(res.stats);
+      })
+      .catch(() => {});
   }, []);
 
-  const runDemo = async () => {
-    setBusyDemo(true);
-    try {
-      const text = await api.engineDemo();
-      setDemoOut(text);
-    } catch (err) {
-      setDemoOut(`Error: ${err.response?.data?.error || err.message}`);
-    } finally {
-      setBusyDemo(false);
-    }
+  const handleSearch = (e) => {
+    e.preventDefault();
+    const params = new URLSearchParams();
+    if (tab) params.set('listing_type', tab);
+    if (location.trim()) params.set('location', location.trim());
+    if (type !== 'All') params.set('type', type);
+    if (bedrooms) params.set('bedrooms', bedrooms);
+    if (maxPrice) params.set('maxPrice', maxPrice);
+    navigate(`/properties?${params.toString()}`);
   };
 
-  const bstM = trees?.bst?.metrics;
-  const avlM = trees?.avl?.metrics;
-  const rbM = trees?.rb?.metrics;
-  const totalComparisons = (bstM?.comparisons || 0) + (avlM?.comparisons || 0) + (rbM?.comparisons || 0);
-  const totalRotations = (avlM?.rotations || 0) + (rbM?.rotations || 0);
-  const lastBm = benchmarks[0] || null;
-
   return (
-    <div className="flex flex-col gap-6 pb-12">
-      {/* Preserved Dark Navy Hero */}
-      <section className="bg-gradient-to-br from-[#0b1220] via-[#0f172a] to-[#1e293b] text-white">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:py-16">
-          <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#38bdf8]/40 bg-[#0ea5e9]/10 px-3 py-1 font-mono text-[11px] font-medium tracking-wider text-[#38bdf8]">
-              ADVANCED DATA STRUCTURES PROJECT 03
-            </span>
-            <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-5xl">
-              Search smarter.
-              <br />
-              <span className="text-[#38bdf8]">Understand the structure.</span>
+    <div className="flex flex-col bg-[#f8fafc]">
+      {/* Commercial Real-Estate Hero */}
+      <section className="relative flex min-h-[540px] items-center overflow-hidden bg-[#0f172a]">
+        <img
+          src={HERO_IMAGE}
+          alt="Luxury modern residence"
+          className="absolute inset-0 h-full w-full object-cover opacity-45"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0f172a]/90 via-[#0f172a]/50 to-[#0f172a]/40" />
+
+        <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-16 sm:px-6">
+          <div className="max-w-2xl">
+            <h1 className="text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl">
+              Find a Place You&apos;ll Love to Call Home.
             </h1>
-            <p className="mt-4 text-base leading-relaxed text-slate-300 sm:text-lg">
-              A complete real-world property indexing engine built on custom C++17{' '}
-              <strong>Binary Search</strong>, <strong>AVL</strong>, and <strong>Red-Black</strong>{' '}
-              trees. Zero STL tree substitutes — inspect real structures, balance factors, node
-              colors, invariants, and 200,000+ key benchmarks live.
+            <p className="mt-4 text-base text-slate-200 sm:text-lg">
+              Discover curated villas, apartments, and commercial spaces across prime neighborhoods with instant smart search.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={runDemo}
-                disabled={busyDemo}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#0ea5e9] px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-[#38bdf8] disabled:opacity-60"
-              >
-                <Play className="h-4 w-4" aria-hidden="true" />
-                {busyDemo ? 'Running C++ Engine…' : 'Run C++ demo'}
-              </button>
-              <Link
-                to="/benchmark"
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-600 bg-slate-800/70 px-5 py-2.5 text-sm font-semibold text-white transition hover:border-[#38bdf8] hover:text-[#38bdf8]"
-              >
-                <Gauge className="h-4 w-4" aria-hidden="true" />
-                Open Benchmark Lab
-              </Link>
-              <button
-                type="button"
-                onClick={loadDashboard}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3.5 py-2.5 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white"
-                aria-label="Refresh dashboard statistics"
-              >
-                <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-                Refresh
-              </button>
+          </div>
+
+          {/* Search Interface */}
+          <div className="mt-8 max-w-4xl rounded-2xl bg-white p-4 shadow-2xl sm:p-5">
+            <div className="mb-3 flex gap-2 border-b border-slate-100 pb-3">
+              {[
+                { id: 'buy', label: 'Buy' },
+                { id: 'rent', label: 'Rent' },
+                { id: 'commercial', label: 'Commercial' },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTab(t.id)}
+                  className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+                    tab === t.id
+                      ? 'bg-[#0f172a] text-white'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
             </div>
+
+            <form onSubmit={handleSearch} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <input
+                type="text"
+                placeholder="Location or neighborhood"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                className="rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-[#0284c7] focus:outline-none"
+              />
+              <select
+                value={type}
+                onChange={(e) => setType(e.target.value)}
+                className="rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900"
+              >
+                <option value="All">Property Type</option>
+                <option value="Apartment">Apartment</option>
+                <option value="Villa">Villa</option>
+                <option value="Penthouse">Penthouse</option>
+                <option value="Studio">Studio</option>
+                <option value="Plot">Plot</option>
+              </select>
+              <select
+                value={bedrooms}
+                onChange={(e) => setBedrooms(e.target.value)}
+                className="rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900"
+              >
+                <option value="">Bedrooms (Any)</option>
+                <option value="1">1+ BHK</option>
+                <option value="2">2+ BHK</option>
+                <option value="3">3+ BHK</option>
+                <option value="4">4+ BHK</option>
+              </select>
+              <input
+                type="number"
+                placeholder="Max Price (INR)"
+                value={maxPrice}
+                onChange={(e) => setMaxPrice(e.target.value)}
+                className="rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0284c7] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0369a1]"
+              >
+                <Search className="h-4 w-4" />
+                Search
+              </button>
+            </form>
+          </div>
+
+          {stats && (
+            <div className="mt-6 flex flex-wrap gap-6 text-sm text-white/90">
+              <span><strong className="font-bold text-white">{stats.total}</strong> Active Listings</span>
+              <span><strong className="font-bold text-white">{stats.available}</strong> Available Now</span>
+              <span>Avg. Price <strong className="font-bold text-white">{formatINR(stats.avgPrice)}</strong></span>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Featured Properties */}
+      <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="text-2xl font-bold text-[#0f172a] sm:text-3xl">Featured Properties</h2>
+            <p className="mt-1 text-sm text-slate-600">Handpicked residences available right now.</p>
+          </div>
+          <Link to="/properties" className="text-sm font-semibold text-[#0284c7] hover:underline">
+            View all listings →
+          </Link>
+        </div>
+
+        <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
+          {featured.map((p) => (
+            <Link
+              key={p.id}
+              to={`/properties/${p.id}`}
+              className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition hover:-translate-y-0.5 hover:shadow-lg"
+            >
+              <div className="relative h-56 overflow-hidden bg-slate-200">
+                <img src={p.image_url} alt={p.name} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" loading="lazy" />
+                <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold uppercase text-[#0f172a] shadow-xs">
+                  {p.type}
+                </span>
+                <span className={`absolute right-3 top-3 rounded-full px-3 py-1 text-[11px] font-bold uppercase text-white ${p.status === 'sold' ? 'bg-red-600' : 'bg-emerald-600'}`}>
+                  {p.status}
+                </span>
+              </div>
+              <div className="p-5">
+                <div className="text-xl font-bold text-[#0f172a]">{formatINR(p.price)}</div>
+                <h3 className="mt-1 text-base font-semibold text-slate-900">{p.name}</h3>
+                <p className="mt-1 inline-flex items-center gap-1 text-xs text-slate-500">
+                  <MapPin className="h-3.5 w-3.5 text-[#0284c7]" /> {p.location}, {p.city || 'Hyderabad'}
+                </p>
+                <div className="mt-4 flex items-center gap-4 border-t border-slate-100 pt-3 text-xs text-slate-600">
+                  <span className="inline-flex items-center gap-1"><BedDouble className="h-4 w-4 text-slate-400" /> {p.bedrooms} Beds</span>
+                  <span className="inline-flex items-center gap-1"><Bath className="h-4 w-4 text-slate-400" /> {p.bathrooms ?? 2} Baths</span>
+                  <span className="inline-flex items-center gap-1"><Maximize2 className="h-4 w-4 text-slate-400" /> {p.area} sqft</span>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Popular Locations */}
+      <section className="bg-white py-14">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <h2 className="text-2xl font-bold text-[#0f172a] sm:text-3xl">Popular Locations</h2>
+          <p className="mt-1 text-sm text-slate-600">Explore top-demand neighborhoods across the city.</p>
+          <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {POPULAR_LOCATIONS.map((loc) => (
+              <Link
+                key={loc.name}
+                to={`/properties?location=${encodeURIComponent(loc.name)}`}
+                className="group relative h-52 overflow-hidden rounded-2xl bg-slate-900"
+              >
+                <img src={loc.img} alt={loc.name} className="h-full w-full object-cover opacity-80 transition duration-300 group-hover:scale-105" loading="lazy" />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 to-transparent" />
+                <div className="absolute bottom-4 left-4 text-white">
+                  <div className="text-lg font-bold">{loc.name}</div>
+                  <div className="text-xs text-slate-200">{loc.city}</div>
+                </div>
+              </Link>
+            ))}
           </div>
         </div>
       </section>
 
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 sm:px-6">
-        {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            <strong>Backend Error:</strong> {error}
-          </div>
-        )}
-
-        {/* Real Statistics Strip */}
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Total / Active Records</span>
-              <Building2 className="h-4 w-4 text-[#0284c7]" />
-            </div>
-            <div className="mt-2 font-mono text-3xl font-bold tabular-nums text-slate-900">
-              {propsStats ? propsStats.total : '—'}
-            </div>
-            <div className="mt-1 text-xs text-slate-500">
-              Synchronized across BST, AVL &amp; RB
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Average Property Price</span>
-              <TrendingUp className="h-4 w-4 text-emerald-600" />
-            </div>
-            <div className="mt-2 font-mono text-2xl font-bold tabular-nums text-slate-900">
-              {propsStats ? formatINR(propsStats.avgPrice) : '—'}
-            </div>
-            <div className="mt-1 font-mono text-[11px] text-slate-500 tabular-nums">
-              {propsStats
-                ? `${formatINR(propsStats.minPrice)} – ${formatINR(propsStats.maxPrice)}`
-                : 'Loading…'}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Tree Heights (BST / AVL / RB)</span>
-              <GitFork className="h-4 w-4 text-indigo-600" />
-            </div>
-            <div className="mt-2 font-mono text-2xl font-bold tabular-nums text-slate-900">
-              {trees ? `${bstM.height} / ${avlM.height} / ${rbM.height}` : '—'}
-            </div>
-            <div className="mt-1 text-xs text-slate-500">
-              Computed live by C++17 engine
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Comparisons / Rotations</span>
-              <Activity className="h-4 w-4 text-amber-600" />
-            </div>
-            <div className="mt-2 font-mono text-2xl font-bold tabular-nums text-slate-900">
-              {trees ? `${totalComparisons} / ${totalRotations}` : '—'}
-            </div>
-            <div className="mt-1 flex items-center gap-1 text-xs text-emerald-700">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              {trees?.validation?.bst?.valid &&
-              trees?.validation?.avl?.valid &&
-              trees?.validation?.rb?.valid
-                ? 'All 3 tree invariants valid'
-                : 'Checking invariants…'}
-            </div>
-          </div>
-        </section>
-
-        {/* Three Tree Cards */}
-        <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      {/* Why Choose PropertyIndex Pro */}
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
+        <div className="text-center max-w-2xl mx-auto">
+          <h2 className="text-2xl font-bold text-[#0f172a] sm:text-3xl">Why Choose PropertyIndex Pro</h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Designed for buyers, renters, and property owners who value speed, clarity, and reliability.
+          </p>
+        </div>
+        <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
           {[
-            {
-              to: '/visualizer?tree=bst',
-              title: 'Binary Search Tree (BST)',
-              badge: 'Unbalanced',
-              badgeClass: 'bg-slate-100 text-slate-700',
-              desc: 'Simple left < root < right ordering. Fast on random data, but degrades to O(n) height on sorted input. Implemented iteratively to handle 200k+ skewed keys safely.',
-              metrics: bstM,
-              valid: trees?.validation?.bst?.valid,
-            },
-            {
-              to: '/visualizer?tree=avl',
-              title: 'AVL Tree',
-              badge: 'Strict Balance',
-              badgeClass: 'bg-sky-100 text-sky-800',
-              desc: 'Maintains balance factor in {-1, 0, +1} at every node using LL, RR, LR, and RL rotations after every insert and delete.',
-              metrics: avlM,
-              valid: trees?.validation?.avl?.valid,
-            },
-            {
-              to: '/visualizer?tree=rb',
-              title: 'Red-Black Tree',
-              badge: 'CLRS Color Rules',
-              badgeClass: 'bg-red-100 text-red-800',
-              desc: 'Black NIL sentinel, root always black, no red-red parent-child, equal black-height on every root-to-leaf path. Fewer rotations than AVL on writes.',
-              metrics: rbM,
-              valid: trees?.validation?.rb?.valid,
-            },
-          ].map((card) => (
-            <Link
-              key={card.to}
-              to={card.to}
-              className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-[#0ea5e9] hover:shadow-md"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${card.badgeClass}`}>
-                    {card.badge}
-                  </span>
-                  {card.valid && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
-                      <ShieldCheck className="h-3.5 w-3.5" /> Valid
-                    </span>
-                  )}
-                </div>
-                <h2 className="mt-3 text-lg font-bold text-slate-900">{card.title}</h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{card.desc}</p>
+            { icon: Sparkles, title: 'Instant Smart Search', desc: 'Find properties by neighborhood, budget, bedrooms, or exact Property ID with zero lag.' },
+            { icon: ShieldCheck, title: 'Verified Account Security', desc: 'Protected accounts, owner-only listing controls, and persistent cloud storage.' },
+            { icon: TrendingUp, title: 'Clear Market Insights', desc: 'Compare pricing, floor area, and availability across prime localities at a glance.' },
+          ].map(({ icon: Icon, title, desc }) => (
+            <div key={title} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-50 text-[#0284c7]">
+                <Icon className="h-5 w-5" />
               </div>
-              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 font-mono text-xs text-slate-600 tabular-nums">
-                <span>
-                  h={card.metrics?.height ?? '—'} · cmp={card.metrics?.comparisons ?? '—'} · rot={card.metrics?.rotations ?? '—'}
-                </span>
-                <span className="inline-flex items-center gap-1 font-sans font-semibold text-[#0284c7] group-hover:translate-x-0.5 transition">
-                  View Tree <ArrowRight className="h-3.5 w-3.5" />
-                </span>
-              </div>
-            </Link>
+              <h3 className="mt-4 text-base font-bold text-[#0f172a]">{title}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{desc}</p>
+            </div>
           ))}
-        </section>
+        </div>
+      </section>
 
-        {/* Last Benchmark + C++ Terminal */}
-        <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-900">Last Benchmark Summary</h2>
-              <Link to="/comparison" className="text-xs font-semibold text-[#0284c7] hover:underline">
-                View Comparison →
-              </Link>
+      {/* Recently Added */}
+      {recent.length > 0 && (
+        <section className="bg-white py-14">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+            <div className="flex items-end justify-between">
+              <h2 className="text-2xl font-bold text-[#0f172a]">Recently Added</h2>
+              <Link to="/properties?sortBy=newest" className="text-sm font-semibold text-[#0284c7] hover:underline">Browse all →</Link>
             </div>
-            {lastBm ? (
-              <div className="mt-3 space-y-3">
-                <div className="flex flex-wrap gap-2 font-mono text-xs text-slate-600">
-                  <span className="rounded bg-slate-100 px-2 py-0.5">workload: {lastBm.workload}</span>
-                  <span className="rounded bg-slate-100 px-2 py-0.5">N = {lastBm.size.toLocaleString()}</span>
-                  <span className="rounded bg-slate-100 px-2 py-0.5">seed: {lastBm.seed}</span>
-                </div>
-                <table className="w-full text-left font-mono text-xs tabular-nums">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-slate-500">
-                      <th className="py-1.5">Tree</th>
-                      <th className="py-1.5">Height</th>
-                      <th className="py-1.5">Insert (ms)</th>
-                      <th className="py-1.5">Rotations</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {lastBm.results.map((r, i) =>
-                      r ? (
-                        <tr key={r.tree} className="border-b border-slate-100">
-                          <td className="py-1.5 font-semibold">{r.tree}</td>
-                          <td className="py-1.5">{r.height}</td>
-                          <td className="py-1.5">{r.insertMs.toFixed(2)}</td>
-                          <td className="py-1.5">{r.rotations.toLocaleString()}</td>
-                        </tr>
-                      ) : (
-                        <tr key={i} className="border-b border-slate-100 text-slate-400">
-                          <td className="py-1.5">BST</td>
-                          <td className="py-1.5" colSpan={3}>Skipped (skewed O(n²) cap)</td>
-                        </tr>
-                      )
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="mt-4 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-600">
-                No benchmark saved yet. Run a reproducible workload in the{' '}
-                <Link to="/benchmark" className="font-semibold text-[#0284c7] hover:underline">
-                  Benchmark Lab
-                </Link>{' '}
-                (up to 200,000+ keys) to populate real timings here.
-              </div>
-            )}
-          </div>
-
-          {/* Engine Output Terminal */}
-          <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#0f172a] text-slate-200 shadow-xs">
-            <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900 px-4 py-2.5 font-mono text-xs text-slate-400">
-              <span>ENGINE OUTPUT · property_index.exe</span>
-              <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-red-500/80" />
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-400/80" />
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
-              </span>
+            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {recent.map((p) => (
+                <Link key={p.id} to={`/properties/${p.id}`} className="flex items-center gap-4 rounded-xl border border-slate-200 p-3 transition hover:border-[#0284c7]">
+                  <img src={p.image_url} alt={p.name} className="h-20 w-24 shrink-0 rounded-lg object-cover" loading="lazy" />
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold text-[#0f172a]">{p.name}</div>
+                    <div className="text-xs text-slate-500">{p.location} · {p.bedrooms} BHK</div>
+                    <div className="mt-1 text-sm font-bold text-[#0284c7]">{formatINR(p.price)}</div>
+                  </div>
+                </Link>
+              ))}
             </div>
-            <pre className="max-h-60 overflow-auto p-4 font-mono text-xs leading-relaxed text-sky-200">
-              {demoOut}
-            </pre>
           </div>
         </section>
-      </div>
+      )}
+
+      {/* Sample Testimonials */}
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold text-[#0f172a]">What Our Users Say</h2>
+          <p className="mt-1 text-xs text-slate-500">Illustrative sample testimonials for preview purposes.</p>
+        </div>
+        <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
+          {SAMPLE_TESTIMONIALS.map((t) => (
+            <div key={t.name} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+              <p className="text-sm leading-relaxed text-slate-700">&ldquo;{t.quote}&rdquo;</p>
+              <div className="mt-4 flex items-center gap-2 text-xs">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                <span className="font-semibold text-[#0f172a]">{t.name}</span>
+                <span className="text-slate-400">· {t.role}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

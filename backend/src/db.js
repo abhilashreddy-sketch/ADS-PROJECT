@@ -224,6 +224,11 @@ export async function initDatabase() {
     }
   }
 
+  // Safe idempotent column additions for commercial Buy / Rent / Commercial filtering
+  try { dbInstance.run(`ALTER TABLE properties ADD COLUMN listing_type TEXT NOT NULL DEFAULT 'buy';`); } catch { /* exists */ }
+  try { dbInstance.run(`ALTER TABLE properties ADD COLUMN parking INTEGER NOT NULL DEFAULT 1;`); } catch { /* exists */ }
+  dbInstance.run(`CREATE INDEX IF NOT EXISTS idx_properties_listing_type ON properties(listing_type);`);
+
   persistDb();
   return dbInstance;
 }

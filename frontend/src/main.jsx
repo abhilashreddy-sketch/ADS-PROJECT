@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { AuthProvider } from './context/AuthContext';
+import { AboutPage } from './pages/AboutPage';
 import { AdminPage } from './pages/AdminPage';
 import { AuthPage } from './pages/AuthPage';
 import { BenchmarkLabPage } from './pages/BenchmarkLabPage';
@@ -25,6 +26,7 @@ function App() {
         <Layout>
           <Routes>
             <Route path="/" element={<OverviewPage />} />
+            <Route path="/about" element={<AboutPage />} />
             <Route path="/login" element={<AuthPage mode="login" />} />
             <Route path="/register" element={<AuthPage mode="register" />} />
             <Route path="/dashboard" element={<DashboardPage />} />

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, CheckCircle2, Gauge, Shield, Trash2, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Building2, CheckCircle2, Code2, Gauge, GitFork, Layers, Shield, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api, formatINR } from '../services/api';
 
@@ -101,6 +102,28 @@ export function AdminPage() {
           </table>
         </section>
       </div>
+
+      {/* Internal Engine & Academic Diagnostics (Admin Only) */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <h2 className="text-base font-bold text-slate-900">Internal Engine Diagnostics</h2>
+        <p className="mt-0.5 text-xs text-slate-500">
+          Direct access to internal indexing, validation, and performance benchmarking tools (hidden from public navigation).
+        </p>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {[
+            { to: '/validation', label: 'Tree Validation', icon: ShieldCheck },
+            { to: '/comparison', label: 'Comparison', icon: Gauge },
+            { to: '/benchmark', label: 'Benchmark Lab', icon: Gauge },
+            { to: '/visualizer?tree=avl', label: 'Tree Visualizer', icon: GitFork },
+            { to: '/operations', label: 'Tree Operations', icon: Layers },
+            { to: '/code-explorer', label: 'C++ Source', icon: Code2 },
+          ].map(({ to, label, icon: Icon }) => (
+            <Link key={to} to={to} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-800 hover:border-[#0284c7] hover:bg-sky-50">
+              <Icon className="h-4 w-4 text-[#0284c7]" /> {label}
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

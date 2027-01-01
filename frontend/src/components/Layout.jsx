@@ -1,39 +1,14 @@
 import React from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
-import {
-  BarChart3,
-  BookOpen,
-  Building2,
-  Code2,
-  Gauge,
-  GitFork,
-  Home,
-  Layers,
-  LogIn,
-  LogOut,
-  Menu,
-  Shield,
-  ShieldCheck,
-  User,
-  X,
-} from 'lucide-react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { LogOut, Menu, Shield, User, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
-const APP_NAV = [
-  { to: '/', label: 'Overview', icon: Home },
-  { to: '/properties', label: 'Properties', icon: Building2 },
-  { to: '/comparison', label: 'Comparison', icon: BarChart3 },
-  { to: '/benchmark', label: 'Benchmark Lab', icon: Gauge },
-  { to: '/docs', label: 'Docs', icon: BookOpen },
-];
-
-const PROJECT3_NAV = [
-  { to: '/code-explorer', label: 'C++ Code Explorer', icon: Code2 },
-  { to: '/visualizer?tree=bst', label: 'BST Visualizer', icon: GitFork },
-  { to: '/visualizer?tree=avl', label: 'AVL Visualizer', icon: GitFork },
-  { to: '/visualizer?tree=rb', label: 'Red-Black Visualizer', icon: GitFork },
-  { to: '/operations', label: 'Tree Operations', icon: Layers },
-  { to: '/validation', label: 'Tree Validation', icon: ShieldCheck },
+const MAIN_NAV = [
+  { to: '/properties?listing_type=buy', label: 'Buy' },
+  { to: '/properties?listing_type=rent', label: 'Rent' },
+  { to: '/properties?listing_type=commercial', label: 'Commercial' },
+  { to: '/properties', label: 'Explore' },
+  { to: '/about', label: 'About' },
 ];
 
 export function Layout({ children }) {
@@ -41,135 +16,120 @@ export function Layout({ children }) {
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
-  const navItems = [...APP_NAV];
-  if (user) {
-    navItems.push({ to: '/dashboard', label: 'Dashboard', icon: User });
-    if (user.role === 'admin') navItems.push({ to: '/admin', label: 'Admin', icon: Shield });
-  }
-
   return (
     <div className="min-h-screen flex flex-col bg-[#f8fafc] text-slate-900">
-      <header className="sticky top-0 z-40 border-b border-slate-800 bg-[#0f172a] text-white">
-        {/* Main App Bar */}
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
-          <NavLink to="/" className="flex items-center gap-2.5 shrink-0">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0ea5e9] font-mono text-xs font-bold text-slate-950">
+      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+          <Link to="/" className="flex items-center gap-2.5 shrink-0">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0f172a] text-sm font-bold text-white">
               PI
             </div>
-            <div>
-              <div className="text-[14px] font-bold leading-tight tracking-tight">
-                PropertyIndex <span className="text-[#38bdf8]">Pro</span>
+            <div className="leading-tight">
+              <div className="text-[16px] font-bold tracking-tight text-[#0f172a]">
+                PropertyIndex <span className="text-[#0284c7]">Pro</span>
               </div>
-              <div className="hidden text-[10px] text-slate-400 sm:block">
-                Real Estate Platform · ADS Project 3 (C++17)
+              <div className="hidden text-[10px] font-medium text-slate-500 sm:block">
+                Smart Real Estate Platform
               </div>
             </div>
-          </NavLink>
+          </Link>
 
-          <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary navigation">
-            {navItems.map(({ to, label, icon: Icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === '/'}
-                className={({ isActive }) =>
-                  `inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
-                    isActive
-                      ? 'bg-[#0ea5e9]/20 text-[#38bdf8]'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                  }`
-                }
+          <nav className="hidden items-center gap-6 md:flex" aria-label="Primary navigation">
+            {MAIN_NAV.map((item) => (
+              <Link
+                key={item.label}
+                to={item.to}
+                className="text-sm font-medium text-slate-700 transition hover:text-[#0284c7]"
               >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                {label}
-              </NavLink>
+                {item.label}
+              </Link>
             ))}
+            <Link
+              to="/properties"
+              className="text-sm font-medium text-slate-700 transition hover:text-[#0284c7]"
+            >
+              Sell
+            </Link>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             {user ? (
               <div className="hidden items-center gap-2 sm:flex">
                 <NavLink
                   to="/dashboard"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-200 hover:border-[#38bdf8]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:border-[#0284c7]"
                 >
-                  <User className="h-3.5 w-3.5 text-[#38bdf8]" />
+                  <User className="h-3.5 w-3.5 text-[#0284c7]" />
                   <span>{user.name.split(' ')[0]}</span>
-                  {user.role === 'admin' && (
-                    <span className="rounded bg-[#0ea5e9]/20 px-1 font-mono text-[10px] text-[#38bdf8]">
-                      ADMIN
-                    </span>
-                  )}
                 </NavLink>
+                {user.role === 'admin' && (
+                  <NavLink
+                    to="/admin"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#0f172a] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                  >
+                    <Shield className="h-3.5 w-3.5 text-[#38bdf8]" /> Admin
+                  </NavLink>
+                )}
                 <button
                   type="button"
-                  onClick={() => { logout(); navigate('/'); }}
+                  onClick={() => {
+                    logout();
+                    navigate('/');
+                  }}
                   aria-label="Log out"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
               </div>
             ) : (
-              <NavLink
-                to="/login"
-                className="hidden items-center gap-1.5 rounded-md bg-[#0ea5e9] px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-[#38bdf8] sm:inline-flex"
-              >
-                <LogIn className="h-3.5 w-3.5" /> Login
-              </NavLink>
+              <div className="hidden items-center gap-2 sm:flex">
+                <Link
+                  to="/login"
+                  className="rounded-lg px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                >
+                  Login
+                </Link>
+                <Link
+                  to="/register"
+                  className="rounded-lg bg-[#0284c7] px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-[#0369a1]"
+                >
+                  Sign Up
+                </Link>
+              </div>
             )}
+
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-700 text-slate-200 hover:bg-slate-800 lg:hidden"
-              aria-label="Toggle navigation menu"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 md:hidden"
+              aria-label="Toggle menu"
             >
-              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
 
-        {/* Always-Visible Project 3 C++17 Module Strip */}
-        <div className="border-t border-slate-800/80 bg-[#0b1220]">
-          <div className="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-4 py-1.5 sm:px-6">
-            <span className="shrink-0 font-mono text-[10px] font-bold uppercase tracking-wider text-[#38bdf8]">
-              Project 3 · C++17:
-            </span>
-            {PROJECT3_NAV.map(({ to, label, icon: Icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-800 bg-slate-900/90 px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-[#38bdf8]/60 hover:text-white"
-              >
-                <Icon className="h-3 w-3 text-[#38bdf8]" aria-hidden="true" />
-                {label}
-              </NavLink>
-            ))}
-          </div>
-        </div>
-
         {mobileOpen && (
-          <nav className="border-t border-slate-800 bg-[#0f172a] px-4 py-3 lg:hidden">
-            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-              {navItems.map(({ to, label, icon: Icon }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  end={to === '/'}
+          <nav className="border-t border-slate-200 bg-white px-4 py-3 md:hidden">
+            <div className="flex flex-col gap-2">
+              {MAIN_NAV.map((item) => (
+                <Link
+                  key={item.label}
+                  to={item.to}
                   onClick={() => setMobileOpen(false)}
-                  className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-[13px] font-medium text-slate-200 hover:bg-slate-800"
+                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100"
                 >
-                  <Icon className="h-3.5 w-3.5" /> {label}
-                </NavLink>
+                  {item.label}
+                </Link>
               ))}
               {!user ? (
-                <NavLink to="/login" onClick={() => setMobileOpen(false)} className="inline-flex items-center gap-1.5 rounded-md bg-[#0ea5e9] px-2.5 py-2 text-[13px] font-semibold text-slate-950">
-                  <LogIn className="h-3.5 w-3.5" /> Login
-                </NavLink>
+                <div className="mt-2 flex gap-2">
+                  <Link to="/login" onClick={() => setMobileOpen(false)} className="flex-1 rounded-lg border border-slate-300 py-2 text-center text-sm font-semibold">Login</Link>
+                  <Link to="/register" onClick={() => setMobileOpen(false)} className="flex-1 rounded-lg bg-[#0284c7] py-2 text-center text-sm font-semibold text-white">Sign Up</Link>
+                </div>
               ) : (
-                <button type="button" onClick={() => { logout(); setMobileOpen(false); navigate('/'); }} className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 px-2.5 py-2 text-[13px] text-slate-200">
-                  <LogOut className="h-3.5 w-3.5" /> Logout
-                </button>
+                <button type="button" onClick={() => { logout(); setMobileOpen(false); navigate('/'); }} className="mt-2 rounded-lg border border-slate-300 py-2 text-sm font-semibold">Logout</button>
               )}
             </div>
           </nav>
@@ -178,8 +138,44 @@ export function Layout({ children }) {
 
       <main className="flex-1">{children}</main>
 
-      <footer className="border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500">
-        PropertyIndex Pro · SQLite + Express + JWT Auth + Live C++17 BST, AVL &amp; Red-Black Tree Engine
+      <footer className="border-t border-slate-200 bg-[#0f172a] text-slate-300">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+          <div>
+            <div className="flex items-center gap-2 text-white font-bold text-lg">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0284c7] text-xs">PI</span>
+              PropertyIndex Pro
+            </div>
+            <p className="mt-3 text-xs leading-relaxed text-slate-400">
+              Modern real-estate discovery and management platform designed for fast, transparent property search.
+            </p>
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-white">Discover</h3>
+            <ul className="mt-3 space-y-2 text-xs">
+              <li><Link to="/properties?listing_type=buy" className="hover:text-white">Properties for Sale</Link></li>
+              <li><Link to="/properties?listing_type=rent" className="hover:text-white">Properties for Rent</Link></li>
+              <li><Link to="/properties?listing_type=commercial" className="hover:text-white">Commercial Spaces</Link></li>
+              <li><Link to="/properties" className="hover:text-white">Explore All Listings</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-white">Account</h3>
+            <ul className="mt-3 space-y-2 text-xs">
+              <li><Link to="/login" className="hover:text-white">Login</Link></li>
+              <li><Link to="/register" className="hover:text-white">Create Account</Link></li>
+              <li><Link to="/dashboard" className="hover:text-white">My Dashboard</Link></li>
+              <li><Link to="/about" className="hover:text-white">About Us</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-white">Contact</h3>
+            <p className="mt-3 text-xs text-slate-400">Hyderabad, Telangana</p>
+            <p className="mt-1 text-xs text-slate-400">support@propertyindex.local</p>
+          </div>
+        </div>
+        <div className="border-t border-slate-800 py-4 text-center text-xs text-slate-500">
+          © {new Date().getFullYear()} PropertyIndex Pro. All rights reserved.
+        </div>
       </footer>
     </div>
   );
